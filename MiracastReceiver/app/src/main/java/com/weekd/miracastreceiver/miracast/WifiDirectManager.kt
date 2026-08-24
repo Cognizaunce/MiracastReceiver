@@ -10,8 +10,8 @@ import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pGroup
 import android.net.wifi.p2p.WifiP2pManager
 import android.net.wifi.p2p.nsd.WifiP2pDnsSdServiceInfo
-import androidx.core.content.ContextCompat
 import android.os.Looper
+import com.weekd.miracastreceiver.utils.registerNotExportedReceiver
 import timber.log.Timber
 
 /**
@@ -271,7 +271,7 @@ class WifiDirectManager(
             addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
         }
 
-        receiver = object : BroadcastReceiver() {
+        val p2pReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
                     WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
@@ -317,14 +317,10 @@ class WifiDirectManager(
                 }
             }
         }
+        receiver = p2pReceiver
 
         try {
-            // 必须走 ContextCompat：带 flags 的 registerReceiver 重载是 API 26 才有的，
-            // 在 Android 5/6/7 上直接调用会抛 NoSuchMethodError 导致应用一启动就闪退
-            // （minSdk 是 21，这类老电视确实装得上）。
-            ContextCompat.registerReceiver(
-                context, receiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED
-            )
+            registerNotExportedReceiver(context, p2pReceiver, intentFilter)
             Timber.i("Wi-Fi P2P broadcast receiver registered")
         } catch (e: Exception) {
             Timber.e(e, "Failed to register Wi-Fi P2P receiver")

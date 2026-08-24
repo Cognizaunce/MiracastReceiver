@@ -22,7 +22,6 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -37,6 +36,7 @@ import androidx.media3.ui.PlayerView
 import com.weekd.miracastreceiver.R
 import com.weekd.miracastreceiver.airplay.StreamStats
 import com.weekd.miracastreceiver.miracast.RtpReceiver
+import com.weekd.miracastreceiver.utils.registerNotExportedReceiver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -922,10 +922,7 @@ class PlayerActivity : AppCompatActivity() {
             addAction(ACTION_SET_SPEED)
             addAction(ACTION_SET_QUALITY_URL)
         }
-        // 同上：带 flags 的 registerReceiver 是 API 26 起才有的重载
-        ContextCompat.registerReceiver(
-            this, controlReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        registerNotExportedReceiver(this, controlReceiver, filter)
     }
 
     override fun onStart() {

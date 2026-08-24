@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val abiFilter = when {
+    project.hasProperty("buildArm64") -> listOf("arm64-v8a")
+    project.hasProperty("buildArm32") -> listOf("armeabi-v7a")
+    else -> listOf("arm64-v8a", "armeabi-v7a")
+}
+
 android {
     namespace = "com.weekd.miracastreceiver"
     compileSdk = 36
@@ -15,10 +21,6 @@ android {
         versionName = "1.2.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        ndk {
-            abiFilters += setOf("armeabi-v7a", "arm64-v8a")
-        }
     }
 
     externalNativeBuild {
@@ -42,11 +44,6 @@ android {
         abi {
             isEnable = true
             reset()
-            val abiFilter = when {
-                project.hasProperty("buildArm64") -> listOf("arm64-v8a")
-                project.hasProperty("buildArm32") -> listOf("armeabi-v7a")
-                else -> listOf("arm64-v8a", "armeabi-v7a")
-            }
             include(*abiFilter.toTypedArray())
             isUniversalApk = !project.hasProperty("buildArm64") && !project.hasProperty("buildArm32")
         }

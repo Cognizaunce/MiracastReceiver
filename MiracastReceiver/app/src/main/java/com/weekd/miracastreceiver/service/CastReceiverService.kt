@@ -13,7 +13,6 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.weekd.miracastreceiver.R
 import com.weekd.miracastreceiver.airplay.AirPlayReceiver
 import com.weekd.miracastreceiver.discovery.DeviceInfoProvider
@@ -23,6 +22,7 @@ import com.weekd.miracastreceiver.dlna.UpnpHttpServer
 import com.weekd.miracastreceiver.miracast.WfdRootHelper
 import com.weekd.miracastreceiver.miracast.WfdServer
 import com.weekd.miracastreceiver.miracast.WifiDirectManager
+import com.weekd.miracastreceiver.utils.registerNotExportedReceiver
 import com.weekd.miracastreceiver.utils.NetworkUtils
 import timber.log.Timber
 import java.util.UUID
@@ -128,11 +128,7 @@ class CastReceiverService : Service() {
             addAction(ACTION_UPDATE_POSITION)
             addAction(ACTION_PLAYBACK_STOPPED)
         }
-        // ContextCompat 而非直接调用：带 flags 的重载是 API 26 才有的，
-        // 老电视（Android 5/6/7）上直接调会 NoSuchMethodError 闪退。
-        ContextCompat.registerReceiver(
-            this, playerStateReceiver, playerStateFilter, ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        registerNotExportedReceiver(this, playerStateReceiver, playerStateFilter)
     }
 
     private fun getBestDisplayResolution(): Pair<Int, Int> {
@@ -406,7 +402,7 @@ class CastReceiverService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
             .setContentText("正在等待 AirPlay/DLNA/Miracast 投屏连接")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_cast)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .build()
