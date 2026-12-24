@@ -9,6 +9,7 @@ This is a fork of [weekdayjast/MiracastReceiver](https://github.com/weekdayjast/
 
 - Package name `com.cognizaunce.miracastreceiver`, so it installs as a separate app
 - Huawei Cast+ and its closed-source libraries are removed
+- Miracast input forwarding (UIBC) is removed: keys, mouse and touch are never sent to the PC
 - English code comments and documentation; the Chinese translations are removed
 
 ---

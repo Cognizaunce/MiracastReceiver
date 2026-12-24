@@ -33,7 +33,6 @@ class WfdSessionHandler(
     private val context: Context,
     private val socket: Socket,
     private val rtpPort: Int,
-    private val uibcEnabled: Boolean = false,
     private val customModeProvider: (Boolean) -> WfdCustomVideoMode? = { wfdCustomVideoMode(context, it) }
 ) {
     private val input: InputStream = socket.getInputStream()
@@ -49,8 +48,6 @@ class WfdSessionHandler(
     @Volatile private var idrRequestCseq = -1
     @Volatile private var idrUnsupported = false
     private var advertisedCustomMode: WfdCustomVideoMode? = null
-    private var sourceUibcPort: Int? = null
-    @Volatile private var uibcSender: UibcSender? = null
 
     var onSessionEstablished: ((sessionId: String) -> Unit)? = null
     var onStreamStart: ((rtpPort: Int) -> Unit)? = null
@@ -136,19 +133,11 @@ class WfdSessionHandler(
                 val requested = msg.substringAfter("\r\n\r\n", "").lineSequence()
                     .map { it.substringBefore(':').trim().lowercase(java.util.Locale.ROOT) }
                     .filter { it.isNotEmpty() }.toSet()
-                if (msg.contains("uibc", ignoreCase = true)) {
-                    Timber.i("WFD: M3 request body = %s",
-                        msg.substringAfter("\r\n\r\n", "").replace("\r\n", " | ").take(400))
-                }
                 if (requested.any { it.startsWith("wfd") || it == "microsoft_custom_video_formats" })
                     sendCapabilities(cseq, requested)  // M3
                 else sendOk(cseq)                                 // keep-alive
             }
             "SET_PARAMETER" -> {
-                if (msg.contains("uibc", ignoreCase = true)) {
-                    Timber.i("WFD: M4 UIBC body = %s",
-                        msg.substringAfter("\r\n\r\n", "").replace("\r\n", " | "))
-                }
                 // M4's presentation URL has two values ("<url> none"); use only the first,
                 // or SETUP is malformed and the source disconnects.
                 param(msg, "wfd_presentation_URL")
@@ -182,18 +171,6 @@ class WfdSessionHandler(
                 }
                 param(msg, "wfd_audio_codecs")?.let {
                     Timber.i("WFD: source selected audio codec = $it")
-                }
-                param(msg, "wfd_uibc_capability")?.let { capability ->
-                    Regex("port=(\\d+)").find(capability)?.groupValues?.get(1)
-                        ?.toIntOrNull()?.let { port ->
-                            sourceUibcPort = port
-                            Timber.i("WFD: source UIBC port = %d", port)
-                        }
-                }
-                param(msg, "wfd_uibc_setting")?.let { setting ->
-                    Timber.i("WFD: UIBC setting = %s", setting)
-                    if (setting.contains("disable", ignoreCase = true)) disconnectUibc()
-                    else if (setting.contains("enable", ignoreCase = true)) connectUibc()
                 }
                 sendOk(cseq)
                 if (msg.contains("wfd_trigger_method: SETUP")) sendSetup()      // M5 → M6
@@ -297,19 +274,10 @@ class WfdSessionHandler(
             } else {
                 append("wfd_display_edid: none\r\n")
             }
-            if (uibcEnabled) {
-                // UIBC: the source gives its TCP port in M4, the sink connects and sends input.
-                // Our own port must be none, not a listening port.
-                append("wfd_uibc_capability: input_category_list=GENERIC,HIDC;generic_cap_list=Mouse,SingleTouch;hidc_cap_list=Keyboard/USB,Mouse/USB;port=none\r\n")
-            } else {
-                append("wfd_uibc_capability: none\r\n")
-            }
+            append("wfd_uibc_capability: none\r\n")   // no input is sent back to the source
             append("wfd_connector_type: 05\r\n")
         }
         val bytes = body.toByteArray(StandardCharsets.UTF_8)
-        if (uibcEnabled) {
-            Timber.i("WFD: M3 body = %s", body.replace("\r\n", " | ").take(500))
-        }
         send(
             "RTSP/1.0 200 OK\r\n" +
                 "CSeq: $cseq\r\n" +
@@ -341,59 +309,8 @@ class WfdSessionHandler(
         context.startActivity(intent)
     }
 
-    /** Source enabled UIBC in M4: connect to its UIBC port. */
-    private fun connectUibc() {
-        if (!uibcEnabled) return
-        if (uibcSender?.connected == true) return
-        val port = sourceUibcPort ?: run {
-            Timber.w("WFD: UIBC enable without a source port")
-            return
-        }
-        val host = socket.inetAddress?.hostAddress ?: return
-        val sender = UibcSender(host, port)
-        sender.onDisconnected = {
-            // The source closed UIBC while RTSP is still alive. Clear both refs so
-            // the next M4 enable reconnects instead of reusing a dead sender.
-            if (uibcSender === sender) {
-                uibcSender = null
-                if (UibcBridge.sender === sender) UibcBridge.sender = null
-                Timber.i("WFD: UIBC disconnected; waiting for next enable")
-            }
-        }
-        if (sender.connect()) {
-            if (!sender.connected) {
-                if (UibcBridge.sender === sender) UibcBridge.sender = null
-                return
-            }
-            uibcSender = sender
-            UibcBridge.sender = sender
-            if (!sender.connected) {
-                // The connection may have dropped right after connect().
-                if (uibcSender === sender) uibcSender = null
-                if (UibcBridge.sender === sender) UibcBridge.sender = null
-                return
-            }
-            Timber.i("WFD: UIBC HIDC ready (%s:%d)", host, port)
-        }
-    }
-
-    /**
-     * UIBC disabled: stop forwarding and clear the bridge at once.
-     */
-    private fun disconnectUibc() {
-        val sender = uibcSender ?: return
-        uibcSender = null
-        if (UibcBridge.sender === sender) UibcBridge.sender = null
-        runCatching { sender.close() }
-        Timber.i("WFD: UIBC disabled")
-    }
-
     fun close() {
         playing = false
-        val sender = uibcSender
-        uibcSender = null
-        runCatching { sender?.close() }
-        if (UibcBridge.sender === sender) UibcBridge.sender = null
         try {
             socket.close()
         } catch (e: Exception) {

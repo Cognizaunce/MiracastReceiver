@@ -100,6 +100,12 @@ class WfdVideoCapabilitiesTest {
         assertTrue(response.contains("Content-Length: ${body.toByteArray().size}\r\n"))
     }
 
+    @Test fun m3OffersNoInputForwarding() {
+        val socket = WireSocket(getParameters("wfd_video_formats\r\nwfd_uibc_capability\r\n"))
+        WfdSessionHandler(ContextWrapper(null), socket, 19000).handleSession()
+        assertTrue(socket.replies.toString("UTF-8").contains("wfd_uibc_capability: none\r\n"))
+    }
+
     @Test fun legacyM3DoesNotEvenQueryCustomHardwareCapabilities() {
         val socket = WireSocket(getParameters("wfd_video_formats\r\nwfd_client_rtp_ports\r\n"))
         WfdSessionHandler(ContextWrapper(null), socket, 19000) { error("Unexpected extension query") }.handleSession()

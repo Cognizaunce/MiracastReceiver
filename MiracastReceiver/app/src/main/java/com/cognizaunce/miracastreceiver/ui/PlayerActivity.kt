@@ -21,7 +21,6 @@ import android.graphics.SurfaceTexture
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -163,7 +162,6 @@ class PlayerActivity : AppCompatActivity() {
     private val statsRunnable = object : Runnable {
         override fun run() {
             if (::tvStats.isInitialized) {
-                val uibc = com.cognizaunce.miracastreceiver.miracast.UibcBridge.stats()
                 val src = com.cognizaunce.miracastreceiver.miracast.MiracastVideoStats.sourceFrames
                 val dst = com.cognizaunce.miracastreceiver.miracast.MiracastVideoStats.renderedFrames
                 val nowMs = SystemClock.elapsedRealtime()
@@ -185,10 +183,6 @@ class PlayerActivity : AppCompatActivity() {
                         append(" buf=")
                             .append(player?.totalBufferedDuration?.coerceAtLeast(0L) ?: 0L)
                             .append("ms")
-                    }
-                    if (uibc != null) {
-                        append(" | uibc ").append(uibc[0]).append("/s tx ")
-                            .append(uibc[1]).append("/s max ").append(uibc[2]).append("ms")
                     }
                     com.cognizaunce.miracastreceiver.miracast.RtpReceiver.active?.let { rtp ->
                         append(" | rtp loss=").append(rtp.packetsLost)
@@ -224,11 +218,6 @@ class PlayerActivity : AppCompatActivity() {
     private var isMiracastSession = false
     private var isAirPlayMirrorSession = false
     private var isPlayerVisible = false
-    private var decorDefaultPointerIcon: android.view.PointerIcon? = null
-    private var contentDefaultPointerIcon: android.view.PointerIcon? = null
-    private val uibcBridgeListener: (com.cognizaunce.miracastreceiver.miracast.UibcSender?) -> Unit = {
-        runOnUiThread { updatePointerVisibility() }
-    }
     private var screenOnSessionActive = false
     private var mirrorAspectJob: Job? = null
     private lateinit var btnRotateOverlay: ImageButton
@@ -246,12 +235,6 @@ class PlayerActivity : AppCompatActivity() {
     private var lastCropSampleAt = 0L
     private var cropSession = 0
     private var autoRotateToFit = false
-    private var lastMouseX = -1f
-    private var lastMouseY = -1f
-    private var mouseAccX = 0f
-    private var mouseAccY = 0f
-    private var mouseButtonDown = false
-    private var lastLagLogMs = 0L
     /** TextureView for rotated mirroring; hidden at 0° to keep SurfaceView performance. */
     private lateinit var mirrorRotateLayer: FrameLayout
     private lateinit var mirrorRotateTexture: TextureView
@@ -350,20 +333,11 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         autoRotateToFit = com.cognizaunce.miracastreceiver.util.AppSettings.isAutoRotateToFit(this)
         setContentView(R.layout.activity_player)
-        // Remember the normal pointer icon; it is replaced with TYPE_NULL only while
-        // the current Miracast session has a connected UIBC sender.
-        runCatching {
-            decorDefaultPointerIcon = window?.decorView?.pointerIcon
-            contentDefaultPointerIcon = findViewById<View>(android.R.id.content)?.pointerIcon
-        }
-        com.cognizaunce.miracastreceiver.miracast.UibcBridge.onSenderChanged = uibcBridgeListener
-
         initViews()
         statsHandler.removeCallbacks(statsRunnable)
         statsHandler.postDelayed(statsRunnable, 1000)
         initPlayer()
         handleIntent(intent)
-        updatePointerVisibility()
         val airPlaySubtitles = findViewById<SubtitleView>(R.id.airplay_subtitles)
         airPlaySubtitles.setUserDefaultStyle()
         airPlaySubtitles.setUserDefaultTextSize()
@@ -383,7 +357,6 @@ class PlayerActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)
-        updatePointerVisibility()
     }
 
     private fun initViews() {
@@ -694,58 +667,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (event.source and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_MOVE -> {
-                    logDispatchLag(event)
-                    if (mouseButtonDown) return true
-                    var fdx = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
-                    var fdy = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
-                    if (fdx == 0f && fdy == 0f) {
-                        // Fallback for devices that only report absolute positions.
-                        if (lastMouseX >= 0f) {
-                            fdx = event.x - lastMouseX
-                            fdy = event.y - lastMouseY
-                        }
-                        lastMouseX = event.x
-                        lastMouseY = event.y
-                    }
-                    // Keep sub-pixel deltas so slow movement is not lost.
-                    mouseAccX += fdx
-                    mouseAccY += fdy
-                    val dx = kotlin.math.round(mouseAccX).toInt()
-                    val dy = kotlin.math.round(mouseAccY).toInt()
-                    mouseAccX -= dx
-                    mouseAccY -= dy
-                    if (dx != 0 || dy != 0) {
-                        com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouse(dx, dy)
-                    }
-                }
-                MotionEvent.ACTION_SCROLL -> {
-                    val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
-                    if (v != 0f) com.cognizaunce.miracastreceiver.miracast.UibcBridge.wheel(if (v > 0) 1 else -1)
-                }
-                MotionEvent.ACTION_BUTTON_PRESS -> {
-                    mouseButtonDown = true
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouseButton(event.actionButton, true)
-                }
-                MotionEvent.ACTION_BUTTON_RELEASE -> {
-                    mouseButtonDown = false
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouseButton(event.actionButton, false)
-                }
-            }
-        }
-        return super.onGenericMotionEvent(event)
-    }
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Send remote/keyboard keys back to the source (UIBC HIDC)
-        if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
-            com.cognizaunce.miracastreceiver.miracast.UibcBridge.key(
-                event.keyCode, event.action == KeyEvent.ACTION_DOWN
-            )
-        }
         // Mirror/image mode: OK or up/down shows and focuses the rotate button; OK again rotates
         if (event.action == KeyEvent.ACTION_DOWN && !isDialogShowing && usesRotateOverlay() &&
             event.keyCode in ROTATE_REVEAL_KEYS) {
@@ -841,14 +763,12 @@ class PlayerActivity : AppCompatActivity() {
         if (intent?.getStringExtra(EXTRA_SOURCE_TYPE) == "MIRACAST") {
             manualRotationDegrees = com.cognizaunce.miracastreceiver.util.AppSettings.getMiracastManualRotation(this)
             startMiracastPlayback(intent.getIntExtra(EXTRA_RTP_PORT, 0), intent.getStringExtra(EXTRA_SESSION_ID))
-            updatePointerVisibility()
             return
         }
 
         if (intent?.getBooleanExtra(EXTRA_IS_AIRPLAY_MIRROR, false) == true) {
             manualRotationDegrees = com.cognizaunce.miracastreceiver.util.AppSettings.getAirPlayManualRotation(this)
             startAirPlayMirrorPlayback()
-            updatePointerVisibility()
             return
         }
 
@@ -866,7 +786,6 @@ class PlayerActivity : AppCompatActivity() {
         if (playlist.isNotEmpty()) {
             playCurrent()
         }
-        updatePointerVisibility()
     }
 
     private fun playCurrent() {
@@ -1612,31 +1531,6 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun isMirrorSession() = isAirPlayMirrorSession || isMiracastSession
 
-    /**
-     * Hide the local pointer only for a foreground Miracast session whose UIBC
-     * connection is actually active. AirPlay/DLNA/Miracast-without-UIBC keep the
-     * normal cursor, and disabling/disconnecting UIBC restores it.
-     */
-    private fun updatePointerVisibility() {
-        if (isDestroyed) return
-        val hide = isMiracastSession && isPlayerVisible &&
-            com.cognizaunce.miracastreceiver.miracast.UibcBridge.sender?.connected == true
-        runCatching {
-            val decor = window?.decorView
-            val content = findViewById<View>(android.R.id.content)
-            if (hide) {
-                val nullIcon = android.view.PointerIcon.getSystemIcon(
-                    this, android.view.PointerIcon.TYPE_NULL
-                )
-                decor?.pointerIcon = nullIcon
-                content?.pointerIcon = nullIcon
-            } else {
-                decor?.pointerIcon = decorDefaultPointerIcon
-                content?.pointerIcon = contentDefaultPointerIcon
-            }
-        }
-    }
-
     private fun activeMirrorCrop(): RectF =
         if (isMirrorSession() && (autoRotateToFit || manualRotationDegrees != 0)) mirrorContent else RectF(0f, 0f, 1f, 1f)
 
@@ -1725,77 +1619,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     // Mirror/image mode: tap anywhere for the rotate button
-    private fun logDispatchLag(event: MotionEvent) {
-        val now = android.os.SystemClock.uptimeMillis()
-        val lag = now - event.eventTime
-        if (lag > 30 && now - lastLagLogMs > 2000) {
-            lastLagLogMs = now
-            android.util.Log.w("UibcMouse", "dispatch lag ${lag}ms action=${event.actionMasked}")
-        }
-    }
-
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // A touchscreen sink sends absolute touch input to the source; the local
-        // UI still receives the event so playback controls keep working.
-        if (com.cognizaunce.miracastreceiver.miracast.UibcBridge.sender != null &&
-            ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
-        ) {
-            val w = window.decorView.width.coerceAtLeast(1)
-            val h = window.decorView.height.coerceAtLeast(1)
-            val nx = (ev.x / w * 32767f).toInt().coerceIn(0, 32767)
-            val ny = (ev.y / h * 32767f).toInt().coerceIn(0, 32767)
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.touch(nx, ny, true)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.touch(nx, ny, false)
-            }
-        }
-        // A mouse with a button held is delivered as touch (DOWN/MOVE/UP), not
-        // as generic motion. Forward that drag path to UIBC as well.
-        if (com.cognizaunce.miracastreceiver.miracast.UibcBridge.sender != null &&
-            ev.source and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE
-        ) {
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    mouseButtonDown = true
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouseButton(
-                        MotionEvent.BUTTON_PRIMARY, true
-                    )
-                    lastMouseX = ev.x
-                    lastMouseY = ev.y
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    logDispatchLag(ev)
-                    var fdx = ev.getAxisValue(MotionEvent.AXIS_RELATIVE_X)
-                    var fdy = ev.getAxisValue(MotionEvent.AXIS_RELATIVE_Y)
-                    if (fdx == 0f && fdy == 0f) {
-                        if (lastMouseX >= 0f) {
-                            fdx = ev.x - lastMouseX
-                            fdy = ev.y - lastMouseY
-                        }
-                        lastMouseX = ev.x
-                        lastMouseY = ev.y
-                    }
-                    mouseAccX += fdx
-                    mouseAccY += fdy
-                    val dx = kotlin.math.round(mouseAccX).toInt()
-                    val dy = kotlin.math.round(mouseAccY).toInt()
-                    mouseAccX -= dx
-                    mouseAccY -= dy
-                    if (dx != 0 || dy != 0) {
-                        com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouse(dx, dy)
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    mouseButtonDown = false
-                    com.cognizaunce.miracastreceiver.miracast.UibcBridge.mouseButton(
-                        MotionEvent.BUTTON_PRIMARY, false
-                    )
-                }
-            }
-            return true
-        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) showRotateButton(focus = false)
         return super.dispatchTouchEvent(ev)
     }
@@ -1823,7 +1647,6 @@ class PlayerActivity : AppCompatActivity() {
         super.onStart()
         if (playbackSessionId != -1L && !PlaybackSessions.isCurrent(playbackSessionId)) return
         isPlayerVisible = true
-        updatePointerVisibility()
         if (isCurrentImage()) startImageSlideShow() else {
             if (castToken == null) player?.play()
             startProgressUpdates()
@@ -1834,7 +1657,6 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         isPlayerVisible = false
-        updatePointerVisibility()
         updateScreenOn()
         super.onStop()
         if (isCurrentImage()) stopImageSlideShow() else player?.pause()
@@ -1947,11 +1769,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        if (com.cognizaunce.miracastreceiver.miracast.UibcBridge.onSenderChanged === uibcBridgeListener) {
-            com.cognizaunce.miracastreceiver.miracast.UibcBridge.onSenderChanged = null
-        }
         isPlayerVisible = false
-        updatePointerVisibility()
         if (isFinishing && playbackSessionId != -1L) PlaybackSessions.end(playbackSessionId)
         statsHandler.removeCallbacks(statsRunnable)
         surfacePublisherStopped = true

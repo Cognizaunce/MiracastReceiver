@@ -269,7 +269,7 @@ class CastReceiverService : Service() {
     }
 
     private fun initWfdServer() {
-        wfdServer = WfdServer(this, 7236, uibcEnabled = BuildConfig.UIBC_ENABLED).apply {
+        wfdServer = WfdServer(this, 7236).apply {
             onSenderDisconnected = { wifiDirectManager.disconnectSender() }
             onConnectionRequested = { clientName, clientAddress ->
                 Timber.i("Miracast connection requested: $clientName from $clientAddress")
