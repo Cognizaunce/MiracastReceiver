@@ -35,4 +35,4 @@ From `MiracastReceiver/` in the main repository:
 ./gradlew :app:assembleRelease :app:testDebugUnitTest -PuseUxPlay
 ```
 
-This produces unsigned ARM32, ARM64 and universal APKs for `top.jast.miracastreceiver`. Sign them with your own release key. `-PbuildArm32` or `-PbuildArm64` limits the APK to one ABI. Builds without `-PuseUxPlay` retain the legacy Kotlin backend and its separate minimum SDK requirement.
+This produces unsigned ARM32, ARM64 and universal APKs for `com.cognizaunce.miracastreceiver`. Sign them with your own release key. `-PbuildArm32` or `-PbuildArm64` limits the APK to one ABI. Builds without `-PuseUxPlay` retain the legacy Kotlin backend and its separate minimum SDK requirement.

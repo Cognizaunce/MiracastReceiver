@@ -214,7 +214,7 @@ cd MiracastReceiver
    - Android 10 起系统禁止后台弹出界面。未打开本应用时（开机自启后、或退回桌面后）投屏，
      播放页会被系统拦截，表现为投屏没有反应
    - 首次打开应用时会弹窗引导到系统设置页开启；如果电视没有该设置页，可用 adb 开启：
-     `adb shell appops set top.jast.miracastreceiver SYSTEM_ALERT_WINDOW allow`
+     `adb shell appops set com.cognizaunce.miracastreceiver SYSTEM_ALERT_WINDOW allow`
 
 5. **Android Miracast 屏幕旋转后的分辨率声明尚未解决**
    - 已支持接收端旋转、角度保存和黑边内容适配，但部分 Android 发送端仍选择横屏 1920×1080 视频帧，将竖屏内容缩小后加黑边发送
@@ -415,7 +415,7 @@ Output APKs: `app/build/outputs/apk/`
    - Since Android 10, apps may not open screens from the background. When the app is not open
      (after auto-start on boot, or after returning to the home screen), the player is blocked and casting appears to do nothing
    - The app prompts for it on first launch and opens the system settings page; if the TV has no such page, grant it via adb:
-     `adb shell appops set top.jast.miracastreceiver SYSTEM_ALERT_WINDOW allow`
+     `adb shell appops set com.cognizaunce.miracastreceiver SYSTEM_ALERT_WINDOW allow`
 
 5. **Unresolved: resolution declaration after rotating Android Miracast**
    - Receiver rotation, saved angles and black-bar fitting are supported, but some Android senders still transmit portrait content inside a landscape 1920×1080 frame

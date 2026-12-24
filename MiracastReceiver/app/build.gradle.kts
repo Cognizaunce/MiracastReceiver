@@ -17,12 +17,12 @@ if (useUxPlay) require(targetAbis.all { it in listOf("armeabi-v7a", "arm64-v8a")
 }
 
 android {
-    namespace = "top.jast.miracastreceiver"
+    namespace = "com.cognizaunce.miracastreceiver"
     compileSdk = 36
 
     defaultConfig {
         applicationId = providers.gradleProperty("jmgoPackageId").orNull
-            ?: "top.jast.miracastreceiver"
+            ?: "com.cognizaunce.miracastreceiver"
         minSdk = 21
         targetSdk = 36
         versionCode = 30

@@ -19,7 +19,7 @@
 gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug -PbuildArm32 -PuseUxPlay --offline
 ```
 
-安装包版本为 `1.2.15`，versionCode 为 23；包名仍为 `top.jast.miracastreceiver`，可覆盖安装并保留设置。此 UxPlay 原生构建支持 ARM32、ARM64 / Android 6 以上。未传 `-PuseUxPlay` 时仍使用原 Kotlin 接收路径。
+安装包版本为 `1.2.15`，versionCode 为 23；包名仍为 `com.cognizaunce.miracastreceiver`，可覆盖安装并保留设置。此 UxPlay 原生构建支持 ARM32、ARM64 / Android 6 以上。未传 `-PuseUxPlay` 时仍使用原 Kotlin 接收路径。
 
 ## v1.2.15 设备回归
 
