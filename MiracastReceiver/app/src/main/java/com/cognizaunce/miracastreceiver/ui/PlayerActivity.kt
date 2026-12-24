@@ -127,6 +127,10 @@ class PlayerActivity : AppCompatActivity() {
         @Volatile
         var mirrorSurfaceListener: (() -> Unit)? = null
 
+        /** Sends playback/volume keys to the AirPlay sender; true if handled. */
+        @Volatile
+        var airPlayKeyHandler: ((KeyEvent) -> Boolean)? = null
+
         private const val IMAGE_SLIDE_INTERVAL_MS = 5_000L
         private const val QUALITY_AUTO = -1
 
@@ -668,6 +672,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isAirPlayMirrorSession && airPlayKeyHandler?.invoke(event) == true) return true
         // Mirror/image mode: OK or up/down shows and focuses the rotate button; OK again rotates
         if (event.action == KeyEvent.ACTION_DOWN && !isDialogShowing && usesRotateOverlay() &&
             event.keyCode in ROTATE_REVEAL_KEYS) {

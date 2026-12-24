@@ -73,7 +73,8 @@ open class RtspHandler(
     /** AirPlay URL video playing; keeps the mirror session on TEARDOWN. */
     private val isUrlVideoActive: () -> Boolean = { false },
     /** Sender's DACP reverse-control identity from RTSP headers (DACP-ID + Active-Remote token). */
-    private val onRemoteControlInfo: (dacpId: String?, activeRemote: String?) -> Unit = { _, _ -> },
+    private val onRemoteControlInfo: (dacpId: String?, activeRemote: String?, sender: java.net.InetAddress?) -> Unit =
+        { _, _, _ -> },
     /** When true, require HomeKit-style SRP PIN pairing before streaming (gated by AppSettings). */
     private val pinAuthEnabled: Boolean = false,
     /** Persistent store of paired controllers' Ed25519 keys (for pair-verify). */
@@ -527,7 +528,8 @@ open class RtspHandler(
         Logger.d("RTSP ${request.method} ${request.uri}")
         // Senders attach their DACP reverse-control identity to most requests — capture it so the TV
         // remote can drive playback (DacpClient dedups, so this is cheap to call repeatedly).
-        request.headers["Active-Remote"]?.let { onRemoteControlInfo(request.headers["DACP-ID"], it) }
+        fun header(name: String) = request.headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        header("Active-Remote")?.let { onRemoteControlInfo(header("DACP-ID"), it, currentRemoteAddress) }
         return when (request.method) {
             "OPTIONS"       -> handleOptionsInternal(request)
             "ANNOUNCE"      -> handleAnnounceInternal(request)

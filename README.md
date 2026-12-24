@@ -20,6 +20,7 @@ This is a fork of [weekdayjast/MiracastReceiver](https://github.com/weekdayjast/
   - Screen mirroring (FairPlay decryption + H.264 hardware decoding)
   - Video casting
   - Audio streaming
+  - The TV remote's volume and playback keys control the sender, if it supports that
 
 - **📺 DLNA/UPnP Support**: Compatible with DLNA clients across platforms
   - Bilibili, Youku, iQiyi video apps

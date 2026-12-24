@@ -54,6 +54,13 @@ class AudioPlayer {
     private var decodeSuccesses = 0
     private var decodeHealthDecided = false
     @Volatile private var muted = false
+    @Volatile private var volumeGain = 1f
+
+    /** Sets playback volume from the sender's AirPlay volume (−30 dB … 0 dB, or ≤ −144 = mute). */
+    fun setVolume(airplayVolume: Float) {
+        volumeGain = if (airplayVolume <= -144f) 0f else ((airplayVolume + 30f) / 30f).coerceIn(0f, 1f)
+        runCatching { audioTrack?.setVolume(volumeGain) }
+    }
 
     /**
      * Initializes the AudioPlayer with the stream parameters from the SDP.
@@ -286,6 +293,7 @@ class AudioPlayer {
             )
         }
 
+        audioTrack!!.setVolume(volumeGain)
         audioTrack!!.play()
         Logger.d("AudioTrack initialized: ${sampleRate}Hz, $channels ch, buffer=$bufferSize bytes")
     }

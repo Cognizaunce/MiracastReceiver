@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.net.DatagramPacket
@@ -136,9 +137,15 @@ class AirPlayReceiver(
     @Volatile private var bufferedAudioServer: BufferedAudioServer? = null
     @Volatile private var urlVideoPlayer: AirPlayVideoPlayer? = null
 
-    // Reverse remote control (TV → sender). Created lazily once a sender advertises DACP-ID.
     private var uxPlayReceiver: UxPlayReceiver? = null
+    // Remote control (TV → sender), available once a sender supplies its DACP-ID.
     private val dacpClient = DacpClient(context)
+    private val remoteKeys = AirPlayRemoteKeys(
+        send = dacpClient::send,
+        localVolume = ::adjustLocalVolume,
+        later = { delayMs, block -> scope.launch { delay(delayMs); block() } }
+    )
+    @Volatile private var senderVolume: Float? = null
     @Volatile private var ntpClient: AirPlayNtpClient? = null
     @Volatile private var eventSocket: ServerSocket? = null
     @Volatile private var eventClientSocket: java.net.Socket? = null
@@ -173,11 +180,13 @@ class AirPlayReceiver(
             uxPlayReceiver = UxPlayReceiver(
                 context, displayName.ifBlank { context.getString(com.cognizaunce.miracastreceiver.R.string.receiver_default_name) }, videoSurfaceProvider,
                 onConnected = { onSenderNameChanged("AirPlay UxPlay"); emitState(AirPlayState.CONNECTED) },
-                onStopped = { lifecycle.sessionEnded() },
+                onStopped = { lifecycle.sessionEnded(); clearRemoteControl() },
                 onAdvertising = { name -> onActualNameRegistered(name); emitState(AirPlayState.ADVERTISING) },
                 onError = { emitState(AirPlayState.ERROR) },
                 initialResolution = mirrorResolution,
                 onPlaybackRequested = ::requestPlayback,
+                onRemoteControlInfo = { dacpId, activeRemote -> dacpClient.configure(dacpId, activeRemote, null) },
+                onSenderVolume = remoteKeys::onSenderVolume,
             ).also { it.start() }
             return
         }
@@ -218,11 +227,6 @@ class AirPlayReceiver(
         }
     }
 
-    /**
-     * Sends a DACP transport command (see [DacpClient] constants) from the TV remote back to the
-     * AirPlay sender — e.g. play/pause or skip what the Mac/iPhone is streaming. No-op if no sender
-     * has advertised a DACP identity yet.
-     */
     /** Surface recreated: resume URL player and mirror decoder output. */
     fun onVideoSurfaceChanged() {
         uxPlayReceiver?.let { it.attachSurface(); return }
@@ -230,7 +234,30 @@ class AirPlayReceiver(
         mirrorServer?.onSurfaceChanged()
     }
 
-    fun sendRemoteCommand(command: String) = dacpClient.sendCommand(command)
+    /** Sends the TV remote's playback and volume keys to the sender. False if the key should stay local. */
+    fun onRemoteKey(event: android.view.KeyEvent): Boolean = remoteKeys.onKey(
+        event.keyCode, event.action == android.view.KeyEvent.ACTION_DOWN, event.repeatCount
+    )
+
+    private fun adjustLocalVolume(keyCode: Int) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        val direction = when (keyCode) {
+            android.view.KeyEvent.KEYCODE_VOLUME_UP -> android.media.AudioManager.ADJUST_RAISE
+            android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> android.media.AudioManager.ADJUST_LOWER
+            // Toggling mute is API 23+; on Android 5 the next press reaches the system instead.
+            else -> if (android.os.Build.VERSION.SDK_INT >= 23) android.media.AudioManager.ADJUST_TOGGLE_MUTE else return
+        }
+        runCatching {
+            audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, direction, android.media.AudioManager.FLAG_SHOW_UI)
+        }.onFailure { Logger.e("Local volume change failed", it) }
+    }
+
+    /** The next sender must not inherit this one's token or volume. */
+    private fun clearRemoteControl() {
+        dacpClient.clear()
+        remoteKeys.reset()
+        senderVolume = null
+    }
 
     fun disconnectSender() {
         playbackSessionId = -1L
@@ -240,9 +267,6 @@ class AirPlayReceiver(
         // decoders now, before the next protocol starts its pipeline.
         releaseMediaComponents()
     }
-
-    /** True once a sender has advertised DACP reverse-control (so the TV remote can drive playback). */
-    fun isRemoteControlAvailable(): Boolean = dacpClient.isAvailable
 
     // ─── Private: startup ────────────────────────────────────────────────────
 
@@ -309,7 +333,12 @@ class AirPlayReceiver(
             onMirrorVideoStop = { stopMirrorVideo() },
             onBufferedAudioStart = { startBufferedAudio() },
             onBufferedAudioStop = { stopBufferedAudio() },
-            onVolume = { v -> audioServer?.setVolume(v) },
+            onVolume = { v ->
+                senderVolume = v
+                audioServer?.setVolume(v)
+                audioPlayer?.setVolume(v)
+                remoteKeys.onSenderVolume()
+            },
             onNowPlayingMetadata = { title, artist, album ->
                 npTitle = title; npArtist = artist; npAlbum = album
                 emitNowPlaying()
@@ -324,7 +353,7 @@ class AirPlayReceiver(
             onVideoStop = { stopUrlVideo() },
             onPlaybackInfo = { urlVideoPlayer?.info() },
             isUrlVideoActive = { urlVideoPlayer != null },
-            onRemoteControlInfo = { dacpId, activeRemote -> dacpClient.configure(dacpId, activeRemote) },
+            onRemoteControlInfo = dacpClient::configure,
             pinAuthEnabled = pinAuthEnabled,
             pairingStore = pairingStore,
             onShowPin = { pin -> onPinChanged(pin) }
@@ -389,6 +418,7 @@ class AirPlayReceiver(
         Logger.i("Streaming stopped — releasing media components")
         releaseMediaComponents()
         lifecycle.sessionEnded()
+        clearRemoteControl()
 
         scope.launch {
             try {
@@ -443,6 +473,7 @@ class AirPlayReceiver(
      */
     private fun startAudioPlayer(session: SessionDescription) {
         audioPlayer = AudioPlayer().also { player ->
+            senderVolume?.let(player::setVolume)
             player.initialize(
                 aesKey     = session.aesKey.takeIf { session.isAudioEncrypted },
                 aesIv      = session.aesIv.takeIf  { session.isAudioEncrypted },

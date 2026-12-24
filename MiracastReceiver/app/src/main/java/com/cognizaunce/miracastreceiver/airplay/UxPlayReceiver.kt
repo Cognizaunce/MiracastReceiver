@@ -28,6 +28,8 @@ internal class UxPlayReceiver(
     private val onError: () -> Unit,
     initialResolution: Pair<Int, Int> = 1920 to 1080,
     private val onPlaybackRequested: () -> Boolean = { true },
+    private val onRemoteControlInfo: (dacpId: String, activeRemote: String) -> Unit = { _, _ -> },
+    private val onSenderVolume: () -> Unit = {},
 ) : RaopCallbackHandler {
     @Volatile private var displayResolution = initialResolution
     private val main = Handler(Looper.getMainLooper())
@@ -461,6 +463,7 @@ internal class UxPlayReceiver(
     }
     override fun onClientVolume(db: Float) {
         clientVolume = db
+        onSenderVolume()
         main.post {
             if (!stopped && handle != 0L) NativeBridge.nativeServerAudioSetClientGain(
                 handle, if (db <= -144f) 0f else 10.0.pow(db.toDouble() / 20.0).toFloat(),
@@ -475,6 +478,6 @@ internal class UxPlayReceiver(
     override fun onMetadata(data: ByteArray) = Unit
     override fun onCoverArt(data: ByteArray) = Unit
     override fun onProgress(start: Long, curr: Long, end: Long) = Unit
-    override fun onDacpId(dacpId: String, activeRemote: String) = Unit
+    override fun onDacpId(dacpId: String, activeRemote: String) = onRemoteControlInfo(dacpId, activeRemote)
     fun onLog(message: String) { Logger.d("UxPlay native audio: $message") }
 }

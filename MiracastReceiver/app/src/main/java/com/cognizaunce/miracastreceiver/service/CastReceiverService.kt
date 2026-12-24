@@ -552,6 +552,7 @@ class CastReceiverService : Service() {
         airPlayReceiver.start()
         // Surface recreated: restore AirPlay URL video and mirroring output
         com.cognizaunce.miracastreceiver.ui.PlayerActivity.mirrorSurfaceListener = { airPlayReceiver.onVideoSurfaceChanged() }
+        com.cognizaunce.miracastreceiver.ui.PlayerActivity.airPlayKeyHandler = airPlayReceiver::onRemoteKey
 
         // Start the DLNA/UPnP services
         upnpHttpServer.start()
@@ -700,6 +701,7 @@ class CastReceiverService : Service() {
 
         // Stop the AirPlay 2 receiver
         com.cognizaunce.miracastreceiver.ui.PlayerActivity.mirrorSurfaceListener = null
+        com.cognizaunce.miracastreceiver.ui.PlayerActivity.airPlayKeyHandler = null
         airPlayReceiver.stop()
 
         // Stop the DLNA/UPnP services
