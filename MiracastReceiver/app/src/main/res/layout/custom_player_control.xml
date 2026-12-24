@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   极简两行控制条：进度行 + 传输控制行。
-  画质/播放速度/字幕/屏幕方向/视频信息都收进「更多」弹窗（btn_more），
+  画质/播放速度/字幕/旋转画面/视频信息都收进「更多」弹窗（btn_more），
   避免 OSD 在电视上占掉近一半屏幕高度。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -72,7 +72,7 @@
             android:layout_height="40dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="上一个"
+            android:contentDescription="@string/cd_previous"
             android:scaleType="fitCenter"
             android:src="@android:drawable/ic_menu_revert"
             android:tint="@color/text_primary" />
@@ -84,7 +84,7 @@
             android:layout_height="40dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="后退"
+            android:contentDescription="@string/cd_rewind"
             android:scaleType="fitCenter"
             android:src="@android:drawable/ic_media_rew"
             android:tint="@color/text_primary" />
@@ -96,7 +96,7 @@
             android:layout_height="52dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="播放/暂停"
+            android:contentDescription="@string/cd_play_pause"
             android:scaleType="fitCenter"
             android:tint="@color/text_primary" />
 
@@ -107,7 +107,7 @@
             android:layout_height="40dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="前进"
+            android:contentDescription="@string/cd_fast_forward"
             android:scaleType="fitCenter"
             android:src="@android:drawable/ic_media_ff"
             android:tint="@color/text_primary" />
@@ -119,19 +119,32 @@
             android:layout_height="40dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="下一个"
+            android:contentDescription="@string/cd_next"
             android:scaleType="fitCenter"
             android:src="@android:drawable/ic_menu_revert"
             android:tint="@color/text_primary" />
 
-        <!-- 更多：画质 / 速度 / 字幕 / 方向 / 视频信息 -->
+        <!-- 旋转画面：每按一次顺时针转 90° -->
+        <ImageButton
+            android:id="@+id/btn_rotate"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_margin="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_rotate_screen"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_rotate"
+            android:tint="@color/text_primary" />
+
+        <!-- 更多：画质 / 速度 / 字幕 / 旋转 / 视频信息 -->
         <ImageButton
             android:id="@+id/btn_more"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_margin="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="更多"
+            android:contentDescription="@string/more"
             android:scaleType="fitCenter"
             android:src="@android:drawable/ic_menu_more"
             android:tint="@color/text_primary" />

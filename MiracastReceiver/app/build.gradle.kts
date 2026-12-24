@@ -3,24 +3,43 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val abiFilter = when {
+// 要打包的 ABI：-PbuildArm64 / -PbuildArm32 只出单一架构，默认两种都出（含 universal）
+val targetAbis = when {
     project.hasProperty("buildArm64") -> listOf("arm64-v8a")
     project.hasProperty("buildArm32") -> listOf("armeabi-v7a")
     else -> listOf("arm64-v8a", "armeabi-v7a")
 }
+val buildUniversalApk = targetAbis.size > 1
+val useUxPlay = providers.gradleProperty("useUxPlay").isPresent
+val uibcEnabled = providers.gradleProperty("uibc").orNull?.toBoolean() ?: true
+if (useUxPlay) require(targetAbis.all { it in listOf("armeabi-v7a", "arm64-v8a") }) {
+    "UxPlay libraries are available for ARM32 and ARM64 only"
+}
 
 android {
-    namespace = "com.weekd.miracastreceiver"
+    namespace = "top.jast.miracastreceiver"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.weekd.miracastreceiver"
+        applicationId = providers.gradleProperty("jmgoPackageId").orNull
+            ?: "top.jast.miracastreceiver"
         minSdk = 21
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.2.2"
+        versionCode = 30
+        versionName = "1.2.21"
+        buildConfigField("boolean", "USE_UXPLAY", useUxPlay.toString())
+        buildConfigField("boolean", "UIBC_ENABLED", uibcEnabled.toString())
+        if (useUxPlay) minSdk = 23
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // universal 包需要 ndk.abiFilters 排除 x86/x86_64；
+        // 单 ABI 构建时 AGP 不允许它与 splits.abi 同时存在，所以只在出 universal 包时设置
+        if (buildUniversalApk) {
+            ndk {
+                abiFilters += targetAbis
+            }
+        }
     }
 
     externalNativeBuild {
@@ -44,8 +63,22 @@ android {
         abi {
             isEnable = true
             reset()
-            include(*abiFilter.toTypedArray())
-            isUniversalApk = !project.hasProperty("buildArm64") && !project.hasProperty("buildArm32")
+            include(*targetAbis.toTypedArray())
+            isUniversalApk = buildUniversalApk
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // root 需要从 nativeLibraryDir 执行 libwfdctl.so，安装时必须将它解压到磁盘。
+            useLegacyPackaging = true
+        }
+    }
+
+    // 应用内可切换界面语言，AAB 不能按语言拆包，否则切到设备没下载的语言会缺资源
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 
@@ -58,13 +91,23 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        // Protocol tests construct ContextWrapper without calling Android services.
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
     }
+    if (useUxPlay) sourceSets["main"].jniLibs.srcDir("src/uxplay/jniLibs")
 }
 
 dependencies {
+    implementation("com.google.zxing:core:3.5.3")
+    // Experimental Huawei Cast+ receiver. Source/provenance recorded next to the binary.
+    implementation(files("libs/HuaweiCastPlusEngine.jar"))
+
     // AndroidX Core
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
@@ -97,9 +140,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.5.0")
     implementation("androidx.media3:media3-ui:1.5.0")
     implementation("androidx.media3:media3-common:1.5.0")
-
-    // WebRTC
-    implementation("org.webrtc:google-webrtc:1.0.32006")
 
     // Logging
     implementation("com.jakewharton.timber:timber:5.0.1")
