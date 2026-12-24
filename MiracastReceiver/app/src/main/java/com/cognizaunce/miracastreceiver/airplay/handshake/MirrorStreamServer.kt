@@ -70,13 +70,13 @@ class MirrorStreamServer(
     // Set by the reader thread when a frame is dropped under load; the decoder thread then skips
     // frames until the next keyframe (IDR) so it never decodes a reference-broken, corrupt stream.
     @Volatile private var awaitingKeyframe = false
-    // 从最近一个关键帧（IDR）开始的所有帧。解码器不得不重建时（Surface 换了且不支持原地切换、
-    // 切后台回来）立刻把这一组重新喂一遍就能出画面，不用干等下一个 IDR —— 镜像画面静止时
-    // iPhone 可能很久才发一次关键帧，期间会一直黑屏。只在解码线程里读写。
+    // All frames since the last IDR. If the decoder must be rebuilt (Surface changed and cannot switch
+    // in place, back from background), replay them instead of waiting for the next IDR,
+    // which a static iPhone screen may delay (black screen). Decoder thread only.
     private val gopCache = ArrayList<ByteArray>()
     private var gopCacheBytes = 0
     private var gopCacheValid = false
-    // 读线程丢帧时置位，解码线程据此作废缓存（缺帧的 GOP 重放出来是花的）
+    // Reader dropped a frame: discard the cache (a GOP with gaps is corrupt)
     @Volatile private var gopCacheBroken = false
     // Set while an AirPlay video-URL handoff owns the Surface (iOS plays a full-screen web/app video
     // during a mirror and POSTs /play). A Surface takes only ONE producer at a time, so the decoder
@@ -257,7 +257,7 @@ class MirrorStreamServer(
     private fun releaseForSuspend() {
         decoder?.let { it.release(); decoder = null }
         configuredSurface = null        // forces a rebuild against the live Surface on resume
-        clearGopCache()                 // 暂停期间的帧都丢了，缓存不再连续
+        clearGopCache()                 // Frames dropped while paused; cache has gaps
         suspendLatch?.let { it.countDown(); suspendLatch = null }
     }
 
@@ -276,7 +276,7 @@ class MirrorStreamServer(
         lastVps = config.vps
         configWidth = config.frameWidth
         configHeight = config.frameHeight
-        clearGopCache()                    // 新配置（可能换了分辨率）之后旧帧不能再用
+        clearGopCache()                    // New config (maybe new resolution): old frames unusable
         rebuildDecoder(surface)
     }
 
@@ -327,7 +327,7 @@ class MirrorStreamServer(
         if (!gopCacheValid) return
         gopCache.add(annexB)
         gopCacheBytes += annexB.size
-        // GOP 太长就放弃缓存（重放太久反而慢），退回等下一个关键帧
+        // GOP too long: stop caching, wait for the next keyframe
         if (gopCache.size > GOP_CACHE_MAX_FRAMES || gopCacheBytes > GOP_CACHE_MAX_BYTES) clearGopCache()
     }
 
@@ -373,7 +373,7 @@ class MirrorStreamServer(
         return false
     }
 
-    /** 新建的解码器立刻重放缓存的 GOP（含当前帧），马上恢复画面。缓存不可用时返回 false。 */
+    /** Replay the cached GOP (with the current frame) into a new decoder. False if unusable. */
     private fun replayGopCache(): Boolean {
         val d = decoder ?: return false
         if (!gopCacheValid || gopCache.isEmpty()) return false

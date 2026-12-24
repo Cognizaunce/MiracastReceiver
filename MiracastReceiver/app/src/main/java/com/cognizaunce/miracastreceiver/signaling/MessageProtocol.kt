@@ -1,7 +1,7 @@
 package com.cognizaunce.miracastreceiver.signaling
 
 /**
- * 信令消息类型
+ * Signaling message types
  */
 enum class MessageType {
     DEVICE_INFO,
@@ -17,7 +17,7 @@ enum class MessageType {
 }
 
 /**
- * 信令消息
+ * Signaling message
  */
 data class SignalingMessage(
     val type: MessageType,
@@ -29,7 +29,7 @@ data class SignalingMessage(
 )
 
 /**
- * 连接响应
+ * Connection response
  */
 data class ConnectResponse(
     val accepted: Boolean,
@@ -38,7 +38,7 @@ data class ConnectResponse(
 )
 
 /**
- * 投屏设备信息
+ * Cast device information
  */
 data class CastDevice(
     val deviceId: String,

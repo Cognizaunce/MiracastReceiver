@@ -12,7 +12,7 @@ class MiracastApp : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        // 初始化 Timber 日志库
+        // Set up Timber logging
         if (BuildConfig.DEBUG) {
             Timber.plant(object : Timber.DebugTree() {
                 override fun isLoggable(tag: String?, priority: Int): Boolean =
@@ -20,7 +20,7 @@ class MiracastApp : Application() {
             })
         }
 
-        // 要在任何 Activity / 服务创建前恢复界面语言
+        // Restore the UI language before any activity or service is created
         AppLanguage.restore(this)
 
         Timber.i("MiracastApp initialized")

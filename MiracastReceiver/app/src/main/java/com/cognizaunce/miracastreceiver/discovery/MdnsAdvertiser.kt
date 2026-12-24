@@ -6,8 +6,8 @@ import android.net.nsd.NsdServiceInfo
 import timber.log.Timber
 
 /**
- * mDNS 服务广播器
- * 支持 AirPlay 和自定义 Miracast 接收协议
+ * mDNS service advertiser
+ * Supports AirPlay and the custom Miracast receiver protocol
  */
 class MdnsAdvertiser(private val context: Context) {
 
@@ -32,13 +32,13 @@ class MdnsAdvertiser(private val context: Context) {
     private var isMiracastRegistered = false
 
     /**
-     * 启动 AirPlay 服务广播
+     * Starts AirPlay service advertising
      */
     fun startAirPlayAdvertising(deviceName: String, macAddress: String, port: Int = DEFAULT_PORT) {
-        // 注册 AirPlay 服务
+        // Register the AirPlay service
         registerAirPlayService(deviceName, macAddress, port)
 
-        // 注册 RAOP 服务（Remote Audio Output Protocol）
+        // Register the RAOP service (Remote Audio Output Protocol)
         registerRaopService(deviceName, macAddress, port)
     }
 
@@ -53,7 +53,7 @@ class MdnsAdvertiser(private val context: Context) {
             serviceName = deviceName
             this.port = port
 
-            // AirPlay 服务属性
+            // AirPlay service attributes
             setAttribute("deviceid", macAddress)
             setAttribute("features", "0x5A7FFFF7,0x1E") // AirPlay 2 features
             setAttribute("flags", "0x4")
@@ -108,16 +108,16 @@ class MdnsAdvertiser(private val context: Context) {
             serviceName = raopName
             this.port = port
 
-            // RAOP 服务属性
+            // RAOP service attributes
             setAttribute("txtvers", "1")
-            setAttribute("ch", "2") // 立体声
+            setAttribute("ch", "2") // Stereo
             setAttribute("cn", "0,1,2,3")
             setAttribute("da", "true")
             setAttribute("et", "0,3,5")
             setAttribute("md", "0,1,2")
-            setAttribute("pw", "false") // 不需要密码
-            setAttribute("sr", "44100") // 采样率
-            setAttribute("ss", "16") // 采样大小
+            setAttribute("pw", "false") // No password required
+            setAttribute("sr", "44100") // Sample rate
+            setAttribute("ss", "16") // Sample size
             setAttribute("sv", "false")
             setAttribute("tp", "UDP")
             setAttribute("vn", "65537")
@@ -156,7 +156,7 @@ class MdnsAdvertiser(private val context: Context) {
     }
 
     /**
-     * 开始广播自定义 Miracast 服务
+     * Starts advertising the custom Miracast service
      */
     fun startAdvertising(
         serviceName: String,
@@ -170,9 +170,9 @@ class MdnsAdvertiser(private val context: Context) {
 
         val serviceInfo = NsdServiceInfo().apply {
             serviceType = MIRACAST_SERVICE_TYPE
-            // 实例名不能与 _airplay._tcp 相同：未更新 Connectivity 模块的系统（如部分
-            // Android 14 电视）不允许同名不同类型的服务共存，会导致 AirPlay 注册失败（issue #16）。
-            // 真实设备名仍通过 TXT 记录的 "name" 字段提供给发送端。
+            // Must differ from _airplay._tcp: without the Connectivity update (some
+            // Android 14 TVs) same names across types are rejected, breaking AirPlay (issue #16).
+            // The real name is in the TXT "name" field.
             this.serviceName = "$serviceName$MIRACAST_NAME_SUFFIX"
             this.port = port
 
@@ -215,7 +215,7 @@ class MdnsAdvertiser(private val context: Context) {
     }
 
     /**
-     * 停止所有广播服务
+     * Stops all advertised services
      */
     fun stopAdvertising() {
         stopAirPlayAdvertising()
@@ -265,8 +265,8 @@ class MdnsAdvertiser(private val context: Context) {
     fun isAdvertising(): Boolean = isAirplayRegistered || isRaopRegistered || isMiracastRegistered
 
     private fun generatePublicKey(): String {
-        // 简化版本，实际应该生成真实的 Ed25519 公钥
-        // 这里返回一个占位符
+        // Simplified; should generate a real Ed25519 key
+        // Returns a placeholder
         return "0000000000000000000000000000000000000000000000000000000000000000"
     }
 }

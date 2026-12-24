@@ -41,13 +41,13 @@ class AirPlayVideoPlayer(
     @Volatile private var prepared = false
     @Volatile private var startFraction = 0.0
     @Volatile private var startSeconds: Double? = null
-    // prepare 完成前收到的 /rate、/scrub：此时调用 start()/seekTo() 会报 -38（状态非法），
-    // 先记下来，prepared 后再执行。iOS 在 /play 之后几十毫秒内就会发 /rate?value=1。
+    // /rate and /scrub before prepare: start()/seekTo() would fail with -38,
+    // so apply them once prepared. iOS sends /rate?value=1 within ms of /play.
     @Volatile private var pendingRate = 1f
     @Volatile private var pendingSeekSec: Double? = null
-    // 已播到结尾（停在最后一帧）。iPhone 靠 /playback-info 的 位置==时长、速率=0 判断这一段结束，
-    // MediaPlayer 播完后的 currentPosition 不一定等于时长；它看不出结束就会发 /rate=1，而此时
-    // start() 会从头重播，iPhone 随即判定投送异常、不再投正片。
+    // At the end (last frame). iPhone detects it by position==duration, rate=0 in /playback-info;
+    // MediaPlayer's final position may differ. If missed, it sends /rate=1,
+    // start() replays, and iPhone drops the cast before the main video.
     @Volatile private var completed = false
 
     /**
@@ -87,9 +87,9 @@ class AirPlayVideoPlayer(
                 Logger.i("AirPlay video: completed")
                 onEnded()
             }
-            // 画面 Surface 是镜像时按镜像流比例（竖屏手机 → 窄竖条）缩放的；把视频真实尺寸交给
-            // StreamStats，PlayerActivity 的 aspect-fit 会按横屏视频重新铺排。回到镜像时解码器
-            // 会重新上报镜像尺寸，画面再缩回去。
+            // Mirroring sizes the Surface to its own stream (portrait phone → narrow strip). Report the real
+            // video size to StreamStats so PlayerActivity refits it. Back in mirroring,
+            // the decoder reports the mirror size again.
             player.setOnVideoSizeChangedListener { p, w, h ->
                 if (p === mp && w > 0 && h > 0) {
                     StreamStats.videoWidth = w
@@ -156,7 +156,7 @@ class AirPlayVideoPlayer(
         hls?.let { it.scrub(positionSec); return }
         if (mp != null && !prepared) { pendingSeekSec = positionSec; return }
         val player = mp ?: return
-        // 跳回结尾之前的位置 = 发送端要重播/继续，此后的 /rate=1 才真正开始播放
+        // Seek to before the end = replay/continue; the next /rate=1 really plays
         if (completed && positionSec * 1000 < runCatching { player.duration }.getOrDefault(0) - 500) completed = false
         runCatching { player.seekTo((positionSec * 1000).toInt()) }
     }

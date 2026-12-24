@@ -1,26 +1,26 @@
-# Issue #23 回归验证
+# Issue #23 regression tests
 
-问题：https://github.com/weekdayjast/MiracastReceiver/issues/23
+Upstream issue: https://github.com/weekdayjast/MiracastReceiver/issues/23
 
-## 自动测试
+## Automated tests
 
-在 MiracastReceiver 目录执行：
+Run in the MiracastReceiver directory:
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug -PbuildArm32
 ```
 
-- AirPlayLifecycleTest：播放中 mDNS 的 ADVERTISING / DISABLED / ERROR 不覆盖会话状态，也不关闭播放页；真正会话结束只通知一次；探测连接断开不关闭播放页；下一次连接正常。
-- RtspTeardownTest：视频流分辨率切换保留音频和会话；移除最后一条视频流或所有指定流仍保留会话以便重新 SETUP；整会话 TEARDOWN 才触发全量停止。
+- AirPlayLifecycleTest: mDNS ADVERTISING / DISABLED / ERROR during playback does not override the session state or close the player; a real session end is reported only once; a dropped probe connection does not close the player; the next connection works.
+- RtspTeardownTest: a video resolution change keeps the audio and session; removing the last video stream or all listed streams keeps the session so it can be set up again; only a full session TEARDOWN stops everything.
 
-## Sony BRAVIA / iPhone 实机步骤
+## Sony BRAVIA / iPhone device steps
 
-1. 开始屏幕镜像，确认音视频正常；连续切换投屏分辨率，确认播放页不退出或反复重开，画面恢复且声音正常。
-2. 对仅视频的镜像会话执行同样操作，确认最后一条视频流被移除再添加后仍能恢复。
-3. 保持手机画面静止，让电视播放页切到后台再返回，或手动旋转画面；确认 Surface 恢复后无需再次切换分辨率即可显示画面。有缓存关键帧时应直接重放；缓存不可用时需等待发送端下一关键帧。
-4. 在手机端结束整个镜像会话，确认播放页关闭、音频停止，随后可以再次连接。
-5. 切换全屏 AirPlay URL 视频后返回镜像，确认两个解码器不会同时占用 Surface。
-6. 在音频仍播放、播放页已不可见时点击通知中的“停止投屏”，确认声音停止、播放页关闭且接收服务停止；重新打开应用后可以再次投屏。通知主体可打开应用。
-7. 对比 mDNS 的 deviceid、RAOP 服务名的地址前缀、GET /info 的 deviceID / macAddress 和 /server-info 的 deviceid：应为同一个持久标识；重新注册、Wi-Fi Direct 接口变化和应用重启后保持一致（清除应用数据除外）。
+1. Start mirroring and check picture and sound. Change the casting resolution repeatedly: the player must not close or keep reopening, the picture must recover and the sound must work.
+2. Do the same with a video-only mirror session and check that it recovers after the last video stream is removed and added again.
+3. Keep the phone's picture static, send the TV player to the background and return, or rotate the picture. The picture must come back without another resolution change: at once if keyframes are cached, otherwise at the sender's next keyframe.
+4. End mirroring on the phone: the player closes, the audio stops and a new connection works.
+5. Switch to a full-screen AirPlay URL video and back to mirroring: the two decoders must not use the Surface at the same time.
+6. While audio plays and the player is not visible, tap "Stop casting" in the notification: the sound stops, the player closes and the receiver service stops. Casting works again after reopening the app. Tapping the notification itself opens the app.
+7. Compare the mDNS deviceid, the address prefix of the RAOP service name, deviceID / macAddress in GET /info and deviceid in /server-info. All must be the same persistent ID, and stay the same after re-registration, Wi-Fi Direct changes and app restarts (unless app data is cleared).
 
-此修复将 AirPlay 身份从当前网卡 MAC 改为由已有持久 UUID 派生的本地单播地址；升级后标识会改变一次，之后保持稳定。
+The fix derives the AirPlay identity from the existing persistent UUID as a local unicast address, instead of the current network MAC. The ID changes once after the update and then stays stable.

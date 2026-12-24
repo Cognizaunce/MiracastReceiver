@@ -223,7 +223,7 @@ class AirPlayReceiver(
      * AirPlay sender — e.g. play/pause or skip what the Mac/iPhone is streaming. No-op if no sender
      * has advertised a DACP identity yet.
      */
-    /** 播放页的 Surface 重建时，通知 URL 播放器和镜像解码线程恢复输出。 */
+    /** Surface recreated: resume URL player and mirror decoder output. */
     fun onVideoSurfaceChanged() {
         uxPlayReceiver?.let { it.attachSurface(); return }
         urlVideoPlayer?.attachSurface()
@@ -380,8 +380,8 @@ class AirPlayReceiver(
 
     private fun onStreamingStoppedInternal() {
         if (urlVideoPlayer != null) {
-            // 镜像中全屏视频切换为视频投送后，iPhone 会 TEARDOWN 镜像流（甚至断开控制连接），
-            // 但视频由电视独立播放，不能跟着停。只释放镜像相关资源，视频结束时再完整收尾。
+            // On mirror → video cast, iPhone tears down the mirror (maybe the control connection too),
+            // but the TV plays on its own. Release only the mirror; full cleanup when the video ends.
             Logger.i("Mirror session ended while URL video is playing — keeping the video")
             releaseMediaComponents(keepUrlVideo = true)
             return
@@ -675,8 +675,8 @@ class AirPlayReceiver(
         urlVideoPlayer = null
         val mirror = mirrorServer
         if (mirror == null && rtspHandler?.hasActiveSession == true) {
-            // 镜像流已被 iPhone 拆掉但会话还在：它收到 stopped 事件后会重新 SETUP 镜像流
-            // （广告播完 → 回到镜像 → 页面切到正片后再投一次）。保持播放页，不做完整收尾。
+            // Mirror gone but session open: iPhone re-SETUPs it after the stopped event
+            // (ad ends → mirror → main video). Keep the player, skip full cleanup.
             Logger.i("AirPlay URL video stopped — mirror session still open, waiting for the sender to resume mirroring")
         } else if (mirror != null) {
             mirror.resumeDecoding()

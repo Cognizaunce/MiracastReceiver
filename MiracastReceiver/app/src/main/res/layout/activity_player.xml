@@ -7,7 +7,7 @@
     android:background="#000000"
     tools:context=".ui.PlayerActivity">
 
-    <!-- ExoPlayer 视图 -->
+    <!-- ExoPlayer view -->
     <androidx.media3.ui.PlayerView
         android:id="@+id/player_view"
         android:layout_width="match_parent"
@@ -18,7 +18,7 @@
         app:controller_layout_id="@layout/custom_player_control"
         app:surface_type="surface_view" />
 
-    <!-- AirPlay 镜像专用 Surface。不要复用 PlayerView 的 Surface，避免 ExoPlayer shutter 黑色遮罩盖住 MediaCodec 输出。 -->
+    <!-- AirPlay mirroring Surface. Not PlayerView's: ExoPlayer's shutter would cover MediaCodec output. -->
     <SurfaceView
         android:id="@+id/airplay_mirror_surface"
         android:layout_width="match_parent"
@@ -26,8 +26,8 @@
         android:layout_gravity="center"
         android:visibility="gone" />
 
-    <!-- 镜像画面旋转层：旋转角度不为 0 时才显示，解码器改往这块 TextureView 送帧（SurfaceView 不支持旋转内容）。
-         黑底盖住下面的 SurfaceView；0° 时隐藏，继续走 SurfaceView 的硬件视频层，电视 4K 性能不受影响。 -->
+    <!-- Rotated mirror layer, shown when the angle is not 0; the decoder uses this TextureView (SurfaceView cannot rotate).
+         Black, covers the SurfaceView below. Hidden at 0° to keep the hardware layer's 4K performance. -->
     <FrameLayout
         android:id="@+id/mirror_rotate_layer"
         android:layout_width="match_parent"
@@ -48,7 +48,7 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <!-- 图片轮播视图 -->
+    <!-- Image slideshow view -->
     <ImageView
         android:id="@+id/image_view"
         android:layout_width="match_parent"
@@ -59,7 +59,7 @@
         android:scaleType="fitCenter"
         android:visibility="gone" />
 
-    <!-- 顶部状态栏 -->
+    <!-- Top status bar -->
     <LinearLayout
         android:id="@+id/status_bar"
         android:layout_width="match_parent"
@@ -85,7 +85,7 @@
             android:layout_height="wrap_content"
             android:textColor="@color/text_primary"
             android:textSize="24sp"
-            tools:text="播放标题" />
+            tools:text="Playback title" />
 
         <TextView
             android:id="@+id/tv_stats"
@@ -96,7 +96,7 @@
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
-        <!-- 缓冲状态指示器 -->
+        <!-- Buffering indicator -->
         <ProgressBar
             android:id="@+id/buffering_indicator"
             style="?android:attr/progressBarStyleSmall"
@@ -108,7 +108,7 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 视频流信息面板（更多菜单或遥控 INFO 键切换） -->
+    <!-- Stream info panel (More menu or remote INFO) -->
     <TextView
         android:id="@+id/tv_stream_info"
         android:layout_width="wrap_content"
@@ -123,13 +123,13 @@
         android:textColor="@color/text_primary"
         android:textSize="16sp"
         android:visibility="gone"
-        tools:text="视频信息\n分辨率  1920x1080"
+        tools:text="Video info\nResolution  1920x1080"
         tools:visibility="visible" />
 
-    <!-- 手动旋转浮动按钮：镜像/Miracast/图片模式用（没有控制条）。点屏幕或按遥控器 OK/上下键呼出，几秒后自动隐藏 -->
+    <!-- Floating rotate button for mirroring/Miracast/images. Tap or OK/up/down shows it, auto-hides -->
     <include layout="@layout/rotate_overlay_button" />
 
-    <!-- 加载指示器 -->
+    <!-- Loading indicator -->
     <ProgressBar
         android:id="@+id/progress_bar"
         android:layout_width="64dp"
@@ -139,7 +139,7 @@
         android:indeterminateTint="@color/accent"
         android:visibility="visible" />
 
-    <!-- 错误提示 -->
+    <!-- Error message -->
     <TextView
         android:id="@+id/tv_error"
         android:layout_width="wrap_content"
@@ -149,6 +149,6 @@
         android:textColor="@color/error"
         android:textSize="28sp"
         android:visibility="gone"
-        tools:text="播放错误" />
+        tools:text="Playback error" />
 
 </FrameLayout>

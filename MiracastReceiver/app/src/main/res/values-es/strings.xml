@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">Girar automáticamente para ajustar a la pantalla</string>
     <string name="notification_stop_cast">Detener la emisión</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">Esperando una conexión de transmisión…</string>
     <string name="device_ip">IP del dispositivo: %s</string>
     <string name="device_ip_fetching">Detectando…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">Iniciando servicio…</string>
     <string name="status_permission_denied">No se concedió el permiso de ubicación; la transmisión inalámbrica desde Windows no está disponible</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">Se necesita el permiso «Mostrar sobre otras apps»</string>
     <string name="overlay_permission_message">Cuando esta app no está abierta (por ejemplo, tras el inicio automático o al volver a la pantalla de inicio), el sistema impide que aparezca la pantalla de transmisión y parece que no responde.\n\nActiva este permiso para la app en la siguiente página de ajustes.</string>
     <string name="overlay_permission_open">Abrir ajustes</string>
     <string name="overlay_permission_later">Más tarde</string>
     <string name="overlay_settings_missing">Este dispositivo no tiene esa página de ajustes. Ejecuta con adb: appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">Solicitud de transmisión</string>
     <string name="allow">Permitir</string>
     <string name="deny">Rechazar</string>
     <string name="remember_device">Recordar este dispositivo</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">Conectado</string>
     <string name="playing">Reproduciendo</string>
     <string name="status_paused">En pausa</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">No se puede cargar la imagen</string>
     <string name="status_slideshow_paused">Presentación en pausa</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">Más</string>
     <string name="menu_stream_info">Información del vídeo</string>
     <string name="menu_stream_info_hide">Ocultar información del vídeo</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">Original</string>
     <string name="speed_title">Velocidad de reproducción</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">Información del vídeo</string>
     <string name="info_source_resolution">Resolución de origen</string>
     <string name="info_display_resolution">Resolución mostrada</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">Tasa de bits</string>
     <string name="info_network_speed">Velocidad de red</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">Imagen transmitida</string>
     <string name="cd_rotate_screen">Girar pantalla</string>
     <string name="cd_previous">Anterior</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">Avanzar</string>
     <string name="cd_next">Siguiente</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">Servicio receptor de transmisión</string>
     <string name="notification_channel_description">Mantiene activo el servicio receptor de transmisión</string>
     <string name="notification_waiting">Esperando conexiones AirPlay / DLNA / Miracast</string>

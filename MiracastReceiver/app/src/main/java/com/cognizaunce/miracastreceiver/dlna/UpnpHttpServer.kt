@@ -20,8 +20,8 @@ import java.util.TreeMap
 import java.util.UUID
 
 /**
- * UPnP HTTP 服务器
- * 处理设备描述、服务描述和 SOAP 控制请求
+ * UPnP HTTP server
+ * Device and service descriptions, SOAP control
  */
 class UpnpHttpServer(
     private val context: Context,
@@ -103,7 +103,7 @@ class UpnpHttpServer(
                     }
                 }
 
-                // 读取 body
+                // Read the body
                 val body = if (contentLength > 0) {
                     val buffer = CharArray(contentLength)
                     reader.read(buffer, 0, contentLength)
@@ -167,7 +167,7 @@ class UpnpHttpServer(
         val action = soapAction(headers)
         Timber.i("AVTransport action: $action")
 
-        // 调试：打印完整请求体，帮助排查 Emby 的格式
+        // Debug: log the full body to diagnose Emby
         if (action == "SetAVTransportURI") {
             Timber.d("SetAVTransportURI body (first 1000 chars): ${body.take(1000)}")
         }
@@ -177,12 +177,12 @@ class UpnpHttpServer(
                 val uri = SoapParser.extractTagValue(body, "CurrentURI")
                 val metadata = SoapParser.extractTagValue(body, "CurrentURIMetaData")
 
-                // 如果 URI 为空，记录错误并尝试更宽松的解析
+                // Empty URI: log it, try lenient parsing
                 if (uri.isBlank()) {
                     Timber.e("SetAVTransportURI: Empty URI! Trying fallback parsing...")
                     Timber.e("Request body: $body")
 
-                    // 尝试其他可能的标签名
+                    // Try other possible tag names
                     val fallbackUri = listOf("URI", "Url", "MediaUri", "CurrentUri").firstNotNullOfOrNull { tag ->
                         val value = SoapParser.extractTagValue(body, tag)
                         if (value.isNotBlank()) value else null
@@ -286,7 +286,7 @@ class UpnpHttpServer(
                 buildSoapResponse(action, content)
             }
             "X_GetFeatureList" -> {
-                // 一些客户端请求扩展特性
+                // Some clients request extended features
                 buildSoapResponse(action, "<FeatureList></FeatureList>")
             }
             else -> buildSoapFault("401", "Invalid Action")
@@ -362,7 +362,7 @@ class UpnpHttpServer(
     }
 
     private fun handleEvent(output: OutputStream) {
-        // 简化实现：返回 200 OK
+        // Simplified: 200 OK
         val response = "HTTP/1.1 200 OK\r\n\r\n"
         output.write(response.toByteArray())
         output.flush()
@@ -552,7 +552,7 @@ class UpnpHttpServer(
             if (value.isNotBlank()) return normalizeSpeed(value)
         }
 
-        // 兜底：有些客户端会把倍速放在非标准字段或属性里
+        // Fallback: speed in a non-standard field or attribute
         val regexes = listOf(
             Regex("(?i)<[^>]*(?:speed|rate)[^>]*>([^<]+)</[^>]+>"),
             Regex("(?i)(?:speed|rate)\\s*=\\s*[\"']?([0-9.]+)"),

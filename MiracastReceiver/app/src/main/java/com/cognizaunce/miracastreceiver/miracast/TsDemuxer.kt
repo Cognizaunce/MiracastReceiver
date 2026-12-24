@@ -4,25 +4,25 @@ import timber.log.Timber
 import java.io.ByteArrayOutputStream
 
 /**
- * MPEG-2 传输流解复用器，从 Miracast 的 RTP 负载里抽出 H.264 访问单元和音频 PES。
+ * MPEG-2 TS demuxer: H.264 access units and audio PES from Miracast RTP payloads.
  *
- * Miracast 的音视频不是裸流，而是封装成 TS 再走 RTP（负载类型 33），
- * 每个 RTP 包携带 7 个 188 字节 TS 包。这里只做「够用」的解析：
+ * Miracast A/V is TS over RTP (payload type 33),
+ * seven 188-byte TS packets each. Parses only what is needed:
  *
  * ```
- * PID 0 → PAT → 找到 PMT 的 PID
- * PMT   → 找到 stream_type 0x1B (H.264) 的视频 PID，以及 0x0F (AAC) / 0x83 (LPCM) 的音频 PID
- * 视频 PID → PES → 负载即 Annex B 格式的 H.264，直接喂给 MediaCodec
- * 音频 PID → PES → 负载交给 [MiracastAudioPlayer]
+ * PID 0 → PAT → PMT PID
+ * PMT   → video PID, stream_type 0x1B (H.264); audio PID, 0x0F (AAC) / 0x83 (LPCM)
+ * Video PID → PES → Annex B H.264, straight to MediaCodec
+ * Audio PID → PES → [MiracastAudioPlayer]
  * ```
  *
- * 刻意不走 ExoPlayer：播放器带缓冲区和时钟同步，对第二屏幕这种实时用途会引入
- * 秒级延迟（实测超过 10 秒）。这里收到一个访问单元就立刻回调，由解码器直接送显。
+ * Bypasses ExoPlayer: buffering and clock sync add seconds (10+ in tests).
+ * Each access unit goes to the decoder at once.
  *
- * @param onAccessUnit 收到完整视频访问单元时回调（Annex B 字节 + PTS 微秒）
- * @param onDiscontinuity 视频检测到丢包时回调，接收方应丢弃到下一个关键帧
- * @param onAudioPes 收到完整音频 PES 负载时回调（编码类型 + 负载字节）
- * @param onAudioDiscontinuity 音频检测到丢包时回调，接收方应丢弃残缺数据重新同步
+ * @param onAccessUnit complete video access unit (Annex B bytes + PTS in µs)
+ * @param onDiscontinuity video loss; drop until the next keyframe
+ * @param onAudioPes complete audio PES payload (codec type + bytes)
+ * @param onAudioDiscontinuity audio loss; drop partial data and resync
  */
 class TsDemuxer(
     private val onAccessUnit: (data: ByteArray, ptsUs: Long) -> Unit,
@@ -47,16 +47,16 @@ class TsDemuxer(
         private const val STREAM_TYPE_H264 = 0x1B
         private const val STREAM_TYPE_HEVC = 0x24
         private const val STREAM_TYPE_AAC_ADTS = 0x0F
-        private const val STREAM_TYPE_LPCM = 0x83    // WFD 规范里 LPCM 用 private stream 0x83
+        private const val STREAM_TYPE_LPCM = 0x83    // WFD uses private stream 0x83 for LPCM
     }
 
-    /** 喂入一段 TS 数据（必须是 188 字节包对齐的，RTP 负载天然满足）。 */
+    /** Feed TS data (188-byte aligned, as RTP payloads are). */
     fun feed(data: ByteArray, offset: Int, length: Int) {
         var pos = offset
         val end = offset + length
         while (pos + TS_PACKET_SIZE <= end) {
             if (data[pos] != SYNC_BYTE) {
-                pos++            // 失步了，逐字节找回同步字节
+                pos++            // Out of sync: find the sync byte
                 continue
             }
             handlePacket(data, pos)
@@ -74,7 +74,7 @@ class TsDemuxer(
         val pid = ((b1 and 0x1F) shl 8) or b2
         val adaptationControl = (b3 shr 4) and 0x03
 
-        if (adaptationControl == 0 || adaptationControl == 2) return   // 无负载
+        if (adaptationControl == 0 || adaptationControl == 2) return   // No payload
 
         var payloadStart = start + 4
         if (adaptationControl == 3) {
@@ -89,7 +89,7 @@ class TsDemuxer(
             0 -> parsePat(data, payloadStart, payloadEnd, payloadUnitStart)
             pmtPid -> parsePmt(data, payloadStart, payloadEnd, payloadUnitStart)
             videoPid -> {
-                // 丢了包的帧一定是残缺的，喂给解码器只会花屏，还会沿帧间预测扩散。
+                // Frames with lost packets corrupt the picture and spread through prediction.
                 when (videoPes.checkContinuity(continuity)) {
                     Continuity.DUPLICATE -> return
                     Continuity.GAP -> onDiscontinuity()
@@ -108,16 +108,16 @@ class TsDemuxer(
         }
     }
 
-    /** PAT：取第一个有效节目的 PMT PID。 */
+    /** PAT: PMT PID of the first valid program. */
     private fun parsePat(data: ByteArray, start: Int, end: Int, payloadUnitStart: Boolean) {
         if (pmtPid >= 0) return
         var pos = start
         if (payloadUnitStart) pos += 1 + (data[pos].toInt() and 0xFF)   // pointer_field
         if (pos + 12 > end) return
-        if ((data[pos].toInt() and 0xFF) != 0x00) return                // table_id 必须是 PAT
+        if ((data[pos].toInt() and 0xFF) != 0x00) return                // table_id must be PAT
 
         val sectionLength = ((data[pos + 1].toInt() and 0x0F) shl 8) or (data[pos + 2].toInt() and 0xFF)
-        // 节目循环从 section 头之后开始，末尾 4 字节是 CRC
+        // Program loop starts after the section header; last 4 bytes are CRC
         var entry = pos + 8
         val loopEnd = minOf(pos + 3 + sectionLength - 4, end)
         while (entry + 4 <= loopEnd) {
@@ -132,13 +132,13 @@ class TsDemuxer(
         }
     }
 
-    /** PMT：找出 H.264（或 HEVC）视频流和 AAC / LPCM 音频流的 PID。 */
+    /** PMT: PIDs of the H.264 (or HEVC) video and AAC / LPCM audio. */
     private fun parsePmt(data: ByteArray, start: Int, end: Int, payloadUnitStart: Boolean) {
         if (videoPid >= 0) return
         var pos = start
         if (payloadUnitStart) pos += 1 + (data[pos].toInt() and 0xFF)
         if (pos + 12 > end) return
-        if ((data[pos].toInt() and 0xFF) != 0x02) return                // table_id 必须是 PMT
+        if ((data[pos].toInt() and 0xFF) != 0x02) return                // table_id must be PMT
 
         val sectionLength = ((data[pos + 1].toInt() and 0x0F) shl 8) or (data[pos + 2].toInt() and 0xFF)
         val programInfoLength = ((data[pos + 10].toInt() and 0x0F) shl 8) or (data[pos + 11].toInt() and 0xFF)
@@ -183,11 +183,11 @@ class TsDemuxer(
     }
 
     /**
-     * 把同一 PID 上的 TS 包拼回完整的 PES 负载。
+     * Reassembles one PID's TS packets into PES payloads.
      *
-     * 视频 PES 的 packet_length 通常是 0（不定长），只能靠下一个 payload_unit_start
-     * 判断上一帧结束 —— 这带来约一帧的固有延迟，无法避免。音频 PES 一般带长度，
-     * 收满即可立刻送出，不必等下一个 PES。
+     * Video PES packet_length is usually 0 (unbounded), so only the next payload_unit_start
+     * ends a frame: ~1 frame of unavoidable delay. Audio PES has a length
+     * and is delivered once complete.
      */
     private enum class Continuity { OK, DUPLICATE, GAP }
 
@@ -198,16 +198,16 @@ class TsDemuxer(
         private val buffer = ByteArrayOutputStream(64 * 1024)
         private var pendingPts = 0L
         private var hasPending = false
-        /** 负载应有的字节数；0 表示不定长 */
+        /** Expected payload bytes; 0 = unbounded */
         private var expectedLength = 0
 
-        /** 上一个包的连续计数器，用于发现 TS 层丢包 */
+        /** Previous continuity counter, to detect TS loss */
         private var lastContinuity = -1
         private var lossCount = 0
 
         /**
-         * 连续计数器每包 +1（模 16），跳变即代表 TS 层丢包。
-         * 重复的 TS 负载不重复拼装，也不应被误报为丢包。
+         * Counter goes +1 per packet (mod 16); a jump means loss.
+         * Duplicates are neither reassembled nor counted as loss.
          */
         fun checkContinuity(continuity: Int): Continuity {
             if (continuity == lastContinuity) return Continuity.DUPLICATE
@@ -224,10 +224,10 @@ class TsDemuxer(
             var pos = start
 
             if (payloadUnitStart) {
-                flush()                                      // 上一个 PES 到此为止，先送出去
+                flush()                                      // Previous PES ends here; deliver it
 
                 if (pos + 9 > end) return
-                // packet_start_code_prefix 必须是 00 00 01
+                // packet_start_code_prefix must be 00 00 01
                 if (data[pos].toInt() != 0x00 || data[pos + 1].toInt() != 0x00 ||
                     (data[pos + 2].toInt() and 0xFF) != 0x01
                 ) return
@@ -240,7 +240,7 @@ class TsDemuxer(
                 if (ptsPresent && pos + 14 <= end) {
                     pendingPts = readPts(data, pos + 9)
                 }
-                // packet_length 从第 6 字节之后算起，扣掉 3 字节可选头和头部扩展
+                // packet_length counts from byte 6; subtract 3 optional header bytes and the extension
                 expectedLength = if (packetLength > 0) packetLength - 3 - headerDataLength else 0
                 hasPending = true
                 pos += 9 + headerDataLength
@@ -252,7 +252,7 @@ class TsDemuxer(
             if (expectedLength > 0 && buffer.size() >= expectedLength) flush()
         }
 
-        /** PES 头里的 33 位 PTS，单位 90kHz，转成微秒。 */
+        /** 33-bit PTS, 90kHz → µs. */
         private fun readPts(data: ByteArray, p: Int): Long {
             val b0 = data[p].toLong() and 0xFF
             val b1 = data[p + 1].toLong() and 0xFF
@@ -275,7 +275,7 @@ class TsDemuxer(
             onUnit(unit, pendingPts)
         }
 
-        /** 丢弃正在拼装的残缺数据。 */
+        /** Drop the partial PES. */
         private fun discardPending() {
             buffer.reset()
             hasPending = false

@@ -80,7 +80,7 @@ import com.cognizaunce.miracastreceiver.service.PlaybackSessions
 import java.net.URL
 
 /**
- * 投屏播放页面
+ * Cast player screen
  */
 class PlayerActivity : AppCompatActivity() {
 
@@ -93,14 +93,14 @@ class PlayerActivity : AppCompatActivity() {
         const val EXTRA_START_INDEX = "start_index"
         const val EXTRA_IS_AIRPLAY_MIRROR = "is_airplay_mirror"
 
-        // Miracast 额外参数
+        // Extra parameters for Miracast
         const val EXTRA_SOURCE_TYPE = "SOURCE_TYPE"
         const val EXTRA_DLNA_SESSION_ID = "DLNA_SESSION_ID"
         const val EXTRA_RELEASE_DLNA_MEDIA = "RELEASE_DLNA_MEDIA"
         const val EXTRA_RTP_PORT = "RTP_PORT"
         const val EXTRA_SESSION_ID = "SESSION_ID"
 
-        // 广播 Action
+        // Broadcast actions
         const val ACTION_PLAY = "com.cognizaunce.miracastreceiver.ACTION_PLAY"
         const val ACTION_PAUSE = "com.cognizaunce.miracastreceiver.ACTION_PAUSE"
         const val ACTION_STOP = "com.cognizaunce.miracastreceiver.ACTION_STOP"
@@ -124,14 +124,14 @@ class PlayerActivity : AppCompatActivity() {
             if (mirrorSurfaces.publish(owner, surface, source)) mirrorSurfaceListener?.invoke()
         }
 
-        /** Surface 重建时通知 AirPlay 的 URL 视频播放器与镜像解码器恢复输出。 */
+        /** Surface recreated: resume AirPlay URL player and mirror decoder output. */
         @Volatile
         var mirrorSurfaceListener: (() -> Unit)? = null
 
         private const val IMAGE_SLIDE_INTERVAL_MS = 5_000L
         private const val QUALITY_AUTO = -1
 
-        // Kodi 风格连续快进快退：短时间内连续按键会加大跳转步长
+        // Kodi-style seeking: rapid presses grow the step
         private const val SEEK_ACCEL_WINDOW_MS = 1_500L
         private const val SEEK_COMMIT_DELAY_MS = 500L
         private val SEEK_STEP_TABLE_MS = longArrayOf(10_000L, 30_000L, 60_000L, 120_000L, 300_000L)
@@ -234,8 +234,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var btnRotateOverlay: ImageButton
     private var rotateButtonHideJob: Job? = null
 
-    // 手动旋转画面：只转画面内容，不改屏幕方向，所以电视上也有效
-    /** 当前手动旋转角度（0/90/180/270，顺时针）。 */
+    // Manual rotation turns the picture, not the screen, so it works on TVs
+    /** Current angle (0/90/180/270, clockwise). */
     private var rotationDegrees = 0
     private var manualRotationDegrees = 0
     private var autoRotationDegrees = 0
@@ -252,26 +252,26 @@ class PlayerActivity : AppCompatActivity() {
     private var mouseAccY = 0f
     private var mouseButtonDown = false
     private var lastLagLogMs = 0L
-    /** 镜像旋转用的 TextureView 层：0° 时隐藏，仍走 SurfaceView 保住电视上的性能。 */
+    /** TextureView for rotated mirroring; hidden at 0° to keep SurfaceView performance. */
     private lateinit var mirrorRotateLayer: FrameLayout
     private lateinit var mirrorRotateTexture: TextureView
     private var mirrorHolderSurface: Surface? = null
     private val mirrorSurfaceToken = Any()
     private var surfacePublisherStopped = false
     private var mirrorTextureSurface: Surface? = null
-    /** 点播视频旋转用的 TextureView，挂在 PlayerView 的 overlay 层（画面之上、控制条之下）。 */
+    /** TextureView for rotated video, in PlayerView's overlay (above video, below controls). */
     private var exoRotateLayer: FrameLayout? = null
     private var exoRotateTexture: TextureView? = null
     private var currentSpeed = 1f
     private var playbackSessionId = -1L
 
-    // 视频流信息面板
+    // Stream info panel
     private val streamInfoTracker = StreamInfoTracker()
     private var streamInfoJob: Job? = null
     private var isStreamInfoVisible = false
     private var bandwidthEstimateBps = 0L
 
-    // Kodi 风格连续快进快退状态
+    // Kodi-style seeking state
     private var pendingSeekDeltaMs = 0L
     private var seekAccelerationStep = 0
     private var lastSeekWasForward = true
@@ -420,16 +420,16 @@ class PlayerActivity : AppCompatActivity() {
             }
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
         }
-        // 屏幕尺寸/方向变化后重新计算旋转后的缩放
+        // Recompute the rotated scale after size/orientation changes
         findViewById<View>(android.R.id.content).addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) applyRotation()
         }
     }
 
     /**
-     * @param lowLatency 实时投屏（Miracast）用。默认的缓冲策略是为点播设计的
-     *   （起播要缓冲 2.5 秒、重缓冲后要 5 秒），而实时流的数据严格按实时速率到达，
-     *   永远攒不出那么多缓冲，会陷入「解几帧 → 缓冲耗尽 → 转圈」的循环。
+     * @param lowLatency for live casts (Miracast). Default buffering suits on-demand video
+     *   (2.5s to start, 5s after rebuffering); live data arrives in real time,
+     *   never fills it, and loops: decode → run dry → spinner.
      */
     private fun initPlayer(lowLatency: Boolean = false, softwareAvc: Boolean = false) {
         val trackParameters = trackSelector?.parameters
@@ -439,9 +439,9 @@ class PlayerActivity : AppCompatActivity() {
         player?.release()
         usingSoftwareAvc = softwareAvc
 
-        // 默认不限制分辨率（对应画质菜单的「自动」）。原先默认 setMaxVideoSizeSd() 会把所有
-        // 播放压到标清，Miracast 的 1080p 视频轨会被直接排除，导致选不出轨道、
-        // loader 停止加载，最终报 "stuck buffering and not loading"。
+        // No resolution limit by default ("Auto"). setMaxVideoSizeSd() forced SD,
+        // which excluded Miracast's 1080p track; nothing was selectable,
+        // loading stopped: "stuck buffering and not loading".
         trackSelector = DefaultTrackSelector(this).apply {
             setParameters(buildUponParameters().clearVideoSizeConstraints())
             trackParameters?.let { setParameters(it) }
@@ -450,9 +450,9 @@ class PlayerActivity : AppCompatActivity() {
         val loadControl = DefaultLoadControl.Builder()
             .apply {
                 if (lowLatency) {
-                    // maxBufferMs 不能压太小：到达上限后 ExoPlayer 会停止读取数据源，
-                    // 而 RTP 仍按实时速率灌进管道，管道溢出丢数据就会把 TS 流打出空洞，
-                    // 解码器拿不到完整 PES 直接黑屏。留出足够余量让它持续排空管道。
+                    // maxBufferMs must not be too small: at the limit ExoPlayer stops reading
+                    // while RTP keeps coming; the overflow punches holes in the TS
+                    // and the decoder goes black.
                     setBufferDurationsMs(
                         /* minBufferMs = */ 1_000,
                         /* maxBufferMs = */ 8_000,
@@ -527,8 +527,8 @@ class PlayerActivity : AppCompatActivity() {
                     }
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        // 缓冲中 isPlaying 也是 false，此时别把 onPlaybackStateChanged
-                        // 刚写好的「正在缓冲...」覆盖成「已暂停」，那会让人以为是暂停了
+                        // isPlaying is false while buffering too; do not replace
+                        // "Buffering..." with "Paused"
                         tvStatus.text = when {
                             isPlaying -> getString(R.string.playing)
                             playbackState == Player.STATE_READY -> getString(R.string.status_paused)
@@ -571,7 +571,7 @@ class PlayerActivity : AppCompatActivity() {
                         tvError.visibility = View.VISIBLE
                     }
                 })
-                // 视频信息面板的「网速」取自带宽估计（ExoPlayer 默认的 DefaultBandwidthMeter 采样）
+                // Info panel speed: ExoPlayer's DefaultBandwidthMeter estimate
                 addAnalyticsListener(object : AnalyticsListener {
                     override fun onBandwidthEstimate(
                         eventTime: AnalyticsListener.EventTime,
@@ -601,7 +601,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.findViewById<View?>(R.id.exo_rew)?.setOnClickListener { handleSeekPress(forward = false) }
     }
 
-    /** 「更多」弹窗：控制条精简后，低频功能都收到这里。 */
+    /** "More" dialog for less-used functions. */
     private fun showMoreMenu() {
         val labels = arrayOf(
             getString(if (isStreamInfoVisible) R.string.menu_stream_info_hide else R.string.menu_stream_info),
@@ -614,7 +614,7 @@ class PlayerActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.more)
             .setItems(labels) { _, which ->
-                // 本弹窗关闭后再打开下一级弹窗，否则 onDismiss 会把 isDialogShowing 误置回 false
+                // Open the next dialog after this closes, or onDismiss resets isDialogShowing
                 tvStatus.post {
                     when (which) {
                         0 -> toggleStreamInfo()
@@ -633,8 +633,8 @@ class PlayerActivity : AppCompatActivity() {
         if (speed == 1f) "1.0x" else "${speed}x"
 
     /**
-     * 参考 Kodi 的连续快进快退：短时间内连续按键会累加跳转步长并放大跨度，
-     * 松开按键一段时间后再统一提交一次 seek，避免频繁 seek 造成反复缓冲。
+     * Kodi-style: rapid presses add up with a growing step,
+     * then one seek after a pause, to avoid repeated buffering.
      */
     private fun handleSeekPress(forward: Boolean) {
         if (isCurrentImage() || player == null) return
@@ -740,13 +740,13 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // 遥控器/键盘按键回传到 Source（UIBC HIDC）
+        // Send remote/keyboard keys back to the source (UIBC HIDC)
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
             com.cognizaunce.miracastreceiver.miracast.UibcBridge.key(
                 event.keyCode, event.action == KeyEvent.ACTION_DOWN
             )
         }
-        // 镜像/图片模式：遥控器按 OK 或上下键先呼出旋转按钮并给它焦点，再按 OK 就旋转
+        // Mirror/image mode: OK or up/down shows and focuses the rotate button; OK again rotates
         if (event.action == KeyEvent.ACTION_DOWN && !isDialogShowing && usesRotateOverlay() &&
             event.keyCode in ROTATE_REVEAL_KEYS) {
             val alreadyFocused = btnRotateOverlay.visibility == View.VISIBLE && btnRotateOverlay.isFocused
@@ -754,12 +754,12 @@ class PlayerActivity : AppCompatActivity() {
             if (!alreadyFocused) return true
         }
         if (event.action == KeyEvent.ACTION_DOWN && !isDialogShowing) {
-            // 镜像/Miracast 没有控制条，INFO / MENU 键是信息面板的唯一入口
+            // Mirroring/Miracast has no controls; INFO / MENU is the only way to the info panel
             if (event.keyCode == KeyEvent.KEYCODE_INFO || event.keyCode == KeyEvent.KEYCODE_MENU) {
                 toggleStreamInfo()
                 return true
             }
-            // 面板打开时返回键先关面板，不要直接结束播放
+            // Back closes the panel first, not playback
             if (event.keyCode == KeyEvent.KEYCODE_BACK && isStreamInfoVisible) {
                 hideStreamInfo()
                 return true
@@ -774,8 +774,8 @@ class PlayerActivity : AppCompatActivity() {
                 val isHardwareSeekKey = event.keyCode == KeyEvent.KEYCODE_MEDIA_REWIND ||
                     event.keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
                 val inSeekMode = SystemClock.elapsedRealtime() - lastSeekPressAt <= SEEK_ACCEL_WINDOW_MS
-                // 方向键仅在 OSD 未显示或正处于连续快进快退中时才拦截用于 seek，
-                // 否则放行给控制条做按钮焦点导航（与 Kodi 行为一致）。
+                // Arrow keys seek only when the OSD is hidden or a seek is in progress;
+                // otherwise they move focus (like Kodi).
                 if (isHardwareSeekKey || inSeekMode || !isControllerVisible) {
                     handleSeekPress(forward = isForwardKey)
                     return true
@@ -819,7 +819,7 @@ class PlayerActivity : AppCompatActivity() {
         castToken = nextCastToken
         castIdleReason = null
         castStoppedBySender = false
-        // 每次新的投屏请求都从 0° 开始
+        // New casts start at 0°
         rotationDegrees = 0
         manualRotationDegrees = 0
         autoRotationDegrees = 0
@@ -828,7 +828,7 @@ class PlayerActivity : AppCompatActivity() {
         cropCandidate = null
         cropConfirmations = 0
         lastCropSampleAt = 0L
-        // Activity 可被新投屏请求复用；清角度之外还要清掉旧 TextureView 变换和输出目标。
+        // Activity may be reused: also clear the old TextureView transform and output.
         mirrorRotateTexture.setTransform(Matrix())
         mirrorRotateLayer.visibility = View.GONE
         exoRotateTexture?.setTransform(Matrix())
@@ -909,11 +909,11 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 把镜像 SurfaceView 的 Surface 发布给解码器。AirPlay 镜像和 Miracast 共用这一块
-     * Surface —— 两者都是「解码器直接送显」的实时镜像，不经过 ExoPlayer。
+     * Publish the mirror SurfaceView's Surface to the decoder. Shared by AirPlay mirroring and Miracast,
+     * both shown directly by the decoder, without ExoPlayer.
      *
-     * 应用切后台时 SurfaceView 会销毁 Surface、回到前台再造一个新的，所以必须持续跟踪
-     * 变化并置空，否则解码器会往失效的 Surface 上写，画面一直黑。
+     * The Surface is destroyed in the background and recreated after, so track it
+     * and clear it, or the decoder writes to a dead one (black screen).
      */
     private fun publishMirrorSurface() {
         val waitingText = getString(
@@ -954,12 +954,12 @@ class PlayerActivity : AppCompatActivity() {
                 sampleMirrorContent()
                 val videoW = StreamStats.videoWidth
                 val videoH = StreamStats.videoHeight
-                // 手动旋转后父视图宽高会对调，也要重新适配，否则画面仍按旋转前的框显示
+                // Rotation swaps the parent's width/height; refit
                 val parent = mirrorSurfaceView.parent as? View
                 val parentW = parent?.width ?: 0
                 val parentH = parent?.height ?: 0
-                // 只有真正适配成功才记下尺寸：上一会话残留的尺寸会在布局完成前就读到，
-                // 此时父视图宽高为 0 无法适配，若提前记下就不再重试，画面会一直被拉伸铺满。
+                // Record the size only after a successful fit: a leftover size is read before layout,
+                // while the parent is 0x0, and would block the retry (stretched picture).
                 if (videoW > 0 && videoH > 0 &&
                     (videoW != lastW || videoH != lastH || parentW != lastParentW || parentH != lastParentH) &&
                     fitMirrorSurface(videoW, videoH)) {
@@ -974,7 +974,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    /** 按视频比例缩放镜像 Surface；父视图尚未完成布局时返回 false，由调用方稍后重试。 */
+    /** Fit the mirror Surface to the video ratio; false before layout (caller retries). */
     private fun fitMirrorSurface(videoW: Int, videoH: Int): Boolean {
         val parent = mirrorSurfaceView.parent as? View ?: return false
         val parentW = parent.width
@@ -998,12 +998,12 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * Miracast 显示。RTP 接收、TS 解复用和解码都由
-     * [com.cognizaunce.miracastreceiver.miracast.WfdServer] 那条链路完成，这里只负责把镜像
-     * Surface 交出去 —— 和 AirPlay 镜像完全同一套机制。
+     * Miracast display. RTP, TS demuxing and decoding are in
+     * [com.cognizaunce.miracastreceiver.miracast.WfdServer]; this only provides the mirror
+     * Surface, like AirPlay mirroring.
      *
-     * 刻意不经过 ExoPlayer：播放器的缓冲和时钟同步会引入秒级延迟（实测超过 10 秒），
-     * 而第二屏幕这种用途要的是「收到即解码、解完即送显」。
+     * Bypasses ExoPlayer: buffering and clock sync add seconds (10+ in tests);
+     * a second screen needs decode on arrival, show at once.
      */
     private fun startMiracastPlayback(rtpPort: Int, sessionId: String?) {
         Timber.i("Starting Miracast display: rtpPort=$rtpPort session=$sessionId")
@@ -1054,7 +1054,7 @@ class PlayerActivity : AppCompatActivity() {
             tvError.visibility = View.GONE
             updateBufferingState(true)
 
-            // 根据 URI 判断媒体类型
+            // Media type from the URI
             val mediaItem = createMediaItem(uri)
 
             val items = playlist.mapIndexedNotNull { index, itemUri ->
@@ -1147,17 +1147,17 @@ class PlayerActivity : AppCompatActivity() {
             return MediaItem.Builder().setMediaId(token).setUri(uri)
                 .setMimeType(intent.getStringExtra(CastPlayerBridge.MIME)).build()
         }
-        // 检测 HLS 流
+        // Detect HLS streams
         val isHls = uri.contains(".m3u8") || uri.contains("/playlist/m3u8")
 
         return if (isHls) {
-            // HLS 流：明确指定 MIME 类型
+            // HLS: set the MIME type
             MediaItem.Builder()
                 .setUri(uri)
                 .setMimeType(MimeTypes.APPLICATION_M3U8)
                 .build()
         } else {
-            // 其他格式：让 ExoPlayer 自动检测
+            // Others: ExoPlayer detects
             MediaItem.fromUri(uri)
         }
     }
@@ -1255,8 +1255,8 @@ class PlayerActivity : AppCompatActivity() {
         bufferingIndicator.visibility = if (isBuffering) View.VISIBLE else View.GONE
     }
 
-    // ─── 视频流信息面板 ────────────────────────────────────────────────────
-    /** 切换信息面板。镜像/Miracast 没有控制条，只能靠遥控 INFO / MENU 键触发。 */
+    // ─── Stream info panel ───────────────────────────────────────────────────
+    /** Toggle the panel. Mirroring/Miracast has no controls, so INFO / MENU only. */
     private fun toggleStreamInfo() {
         if (isStreamInfoVisible) hideStreamInfo() else showStreamInfo()
     }
@@ -1288,7 +1288,7 @@ class PlayerActivity : AppCompatActivity() {
         else -> buildExoPlayerStreamInfo()
     }
 
-    /** DLNA / 普通网络播放：分辨率、帧率、码率取自当前视频轨，网速取带宽估计。 */
+    /** DLNA / network playback: resolution, fps, bitrate from the track; speed from the bandwidth estimate. */
     private fun buildExoPlayerStreamInfo(): String {
         val currentPlayer = player
         val format = currentPlayer?.videoFormat
@@ -1304,12 +1304,12 @@ class PlayerActivity : AppCompatActivity() {
         )
     }
 
-    /** AirPlay 镜像：码率只算视频流，网速把音频流字节也算进去。 */
+    /** AirPlay mirroring: bitrate is video only; speed includes audio. */
     private fun buildAirPlayStreamInfo(): String {
         val videoBytes = StreamStats.videoBytesTotal
         val totalBytes = videoBytes + StreamStats.audioBytesTotal
         val sample = streamInfoTracker.sample(totalBytes, StreamStats.videoFramesTotal)
-        // 视频码率 = 总码率中扣掉音频部分，按本次采样的视频/总字节比例折算
+        // Video bitrate = total prorated by this sample's video/total bytes
         val videoShare = if (totalBytes > 0) videoBytes.toDouble() / totalBytes else 1.0
         return streamInfoLines(
             resolution = StreamInfoTracker.formatResolution(StreamStats.videoWidth, StreamStats.videoHeight),
@@ -1321,9 +1321,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * Miracast：不经过 ExoPlayer，所以分辨率取解码器上报的值（[StreamStats]，由
-     * VideoDecoder 写入），码率和网速取 [RtpReceiver] 的累计字节数。
-     * 帧率暂不统计 —— 解码路径上没有帧计数器。
+     * Miracast (no ExoPlayer): resolution from the decoder ([StreamStats], via
+     * VideoDecoder), bitrate and speed from [RtpReceiver] totals.
+     * No fps yet: no frame counter in the decode path.
      */
     private fun buildMiracastStreamInfo(): String {
         val sample = streamInfoTracker.sample(RtpReceiver.active?.bytesReceived ?: 0L, 0L)
@@ -1352,7 +1352,7 @@ class PlayerActivity : AppCompatActivity() {
             getString(R.string.info_bitrate) to bitrate,
             getString(R.string.info_network_speed) to speed
         )
-        // 各语言标签长短差别很大（英文、俄文远比中文长），按最长标签对齐值列
+        // Label lengths vary by language; align values to the longest
         val columns = rows.maxOf { StreamInfoTracker.labelWidth(it.first) } + 2
         return rows.joinToString("\n", prefix = getString(R.string.info_title) + "\n") { (label, value) ->
             StreamInfoTracker.padLabel(label, columns) + value
@@ -1360,9 +1360,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 画面实际渲染到屏幕上的像素尺寸。
-     * PlayerView 会按比例把内容框缩到片源宽高比，所以这里拿到的是去掉黑边后的真实显示尺寸；
-     * 镜像模式则读 [fitMirrorSurface] 调整过的镜像 Surface。视图还没测量时退回屏幕分辨率。
+     * Rendered size on screen, in pixels.
+     * PlayerView fits its content frame to the source ratio, so black bars are excluded;
+     * mirroring uses the Surface from [fitMirrorSurface]. Screen size before layout.
      */
     private fun currentDisplaySize(): Pair<Int, Int> {
         val renderView = if (isAirPlayMirrorSession) mirrorSurfaceView else playerView.videoSurfaceView
@@ -1425,8 +1425,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun adaptOrientationToVideo() {
-        // TV 端固定横屏显示，竖屏视频由播放器按比例居中渲染。
-        // 不再根据视频宽高切换 Activity 方向，避免 Surface 重建导致竖屏投屏反复缓冲/黑屏。
+        // TVs stay landscape; portrait video is centered.
+        // Not following video orientation avoids Surface rebuilds (rebuffering/black screen).
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
@@ -1439,8 +1439,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 手动把画面顺时针转 90°。每次都朝同一方向转，转满一圈回到 0°。
-     * 只旋转画面内容、不改屏幕方向，所以电视（忽略方向请求）上也有效。
+     * Rotate 90° clockwise per press, back to 0° after a full turn.
+     * Picture only, so it works on TVs (which ignore orientation requests).
      */
     private fun rotateClockwise() {
         manualRotationDegrees = (manualRotationDegrees + 90) % 360
@@ -1448,7 +1448,7 @@ class PlayerActivity : AppCompatActivity() {
         applyRotation()
     }
 
-    /** 按当前模式把 [rotationDegrees] 应用到画面上；尺寸变化时也会被反复调用，要保证幂等。 */
+    /** Apply [rotationDegrees] for the current mode; also called on size changes, so idempotent. */
     private fun applyRotation() {
         autoRotateToFit = com.cognizaunce.miracastreceiver.util.AppSettings.isAutoRotateToFit(this)
         if (autoRotateToFit && (isMirrorSession() || !isCurrentImage())) {
@@ -1481,7 +1481,7 @@ class PlayerActivity : AppCompatActivity() {
             isCurrentImage() -> applyImageRotation()
             else -> applyExoRotation()
         }
-        // 离开的模式恢复原状，避免残留的变换带到下一个模式
+        // Restore the old mode so its transform does not carry over
         if (!isMirrorSession()) setMirrorRotateLayerVisible(false)
         if (!isCurrentImage() || isMirrorSession()) resetImageRotation()
     }
@@ -1501,15 +1501,15 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 选出解码器该往哪块 Surface 送帧：旋转时用 TextureView（可以做变换），
-     * 0° 时用 SurfaceView（走硬件视频层，电视上 4K 也不卡）。解码器检测到 Surface
-     * 变化会原地切换输出（见 VideoDecoder.switchOutputSurface）。
+     * Decoder's target Surface: TextureView when rotated (supports transforms),
+     * SurfaceView at 0° (hardware layer, smooth 4K on TVs). The decoder switches
+     * in place (see VideoDecoder.switchOutputSurface).
      */
     private fun updateMirrorSurfaceTarget() {
         if (surfacePublisherStopped || isFinishing) return
-        // TextureView 第一次显示时 SurfaceTexture 要等一帧绘制才就绪。这段时间继续用 SurfaceView，
-        // 千万不能发布 null：解码器会当成 Surface 丢失而重建，重建后要等 iPhone 的下一个关键帧，
-        // 静止画面下可能一直黑屏。就绪后再原地切过去。
+        // A new TextureView needs one drawn frame before its SurfaceTexture is ready; use SurfaceView until then.
+        // Never publish null: the decoder would rebuild and wait for the next keyframe,
+        // maybe black for long on a static picture.
         val useTexture = isMirrorSession() && (rotationDegrees != 0 || activeMirrorCrop().width() < 0.99f) && mirrorTextureSurface != null
         val source = when {
             isAirPlayMirrorSession -> MirrorSurfaceSource.AIRPLAY
@@ -1525,8 +1525,8 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun applyExoRotation() {
         val currentPlayer = player ?: return
-        // overlay 位于 PlayerView 的内容框内。旋转时先让内容框占满屏幕，
-        // 否则竖屏片源会先被缩成窄条，旋转后再次缩放，画面始终很小。
+        // The overlay is inside PlayerView's content frame. Fill the screen first when rotating,
+        // or portrait video is shrunk twice.
         val resizeMode = if (rotationDegrees == 0) {
             AspectRatioFrameLayout.RESIZE_MODE_FIT
         } else {
@@ -1550,7 +1550,7 @@ class PlayerActivity : AppCompatActivity() {
         setTextureRotation(texture, (size.width * size.pixelWidthHeightRatio).toInt(), size.height)
     }
 
-    /** 在 PlayerView 的 overlay 层（视频之上、控制条之下）放一块黑底 TextureView 承接旋转后的画面。 */
+    /** Black TextureView in PlayerView's overlay (above video, below controls) for the rotated picture. */
     private fun createExoRotateLayer(): TextureView? {
         val overlay = playerView.overlayFrameLayout ?: return null
         val texture = TextureView(this)
@@ -1559,7 +1559,7 @@ class PlayerActivity : AppCompatActivity() {
             visibility = View.GONE
             addView(texture, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
-        // 尺寸变化（转屏、首次布局）后重新算变换
+        // Recompute after size changes (rotation, first layout)
         texture.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (rotationDegrees != 0) applyRotation() }
         overlay.addView(layer, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         exoRotateLayer = layer
@@ -1568,8 +1568,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * TextureView 默认把画面拉伸铺满整个视图。这里先还原成视频本身的宽高、绕中心旋转，
-     * 再按旋转后的宽高等比缩放到能完整放进视图，效果等同 fitCenter + 旋转。
+     * TextureView stretches by default. Restore the video's size, rotate around the center,
+     * then scale to fit: fitCenter + rotation.
      */
     private fun setTextureRotation(texture: TextureView, videoW: Int, videoH: Int) {
         val viewW = texture.width.toFloat()
@@ -1582,7 +1582,7 @@ class PlayerActivity : AppCompatActivity() {
             VideoContent(crop.left, crop.top, crop.right, crop.bottom))
     }
 
-    /** 图片直接转 ImageView；转 90°/270° 时按旋转后的宽高重新等比缩放，保证完整显示。 */
+    /** Rotate the ImageView; at 90°/270° rescale to show the whole image. */
     private fun applyImageRotation() {
         val drawable = imageView.drawable
         val viewW = imageView.width.toFloat()
@@ -1681,13 +1681,13 @@ class PlayerActivity : AppCompatActivity() {
         while (left < right && darkColumn(left)) left++
         while (right > left && darkColumn(right)) right--
         val width = right - left + 1
-        // 全黑、极窄内容和不对称暗区不参与判断，保留上一次可靠结果。
+        // Ignore all-black, very narrow or asymmetric frames; keep the last good result.
         if (width < bitmap.width / 5 || kotlin.math.abs(left - (bitmap.width - 1 - right)) > 6) {
             cropCandidate = null
             cropConfirmations = 0
             return
         }
-        // 留出两列保护边界，只处理两侧都存在的明显黑边。
+        // Two-column margin; only clear black bars on both sides.
         val candidate = if (left >= 6 && bitmap.width - 1 - right >= 6)
             RectF((left - 2f) / bitmap.width, 0f, (right + 3f) / bitmap.width, 1f)
             else RectF(0f, 0f, 1f, 1f)
@@ -1704,10 +1704,10 @@ class PlayerActivity : AppCompatActivity() {
     }
 
 
-    /** 镜像和图片没有控制条，用浮动按钮旋转；点播视频的旋转按钮在控制条里。 */
+    /** Mirroring and images use a floating rotate button; video has one in its controls. */
     private fun usesRotateOverlay() = isMirrorSession() || isCurrentImage()
 
-    /** 呼出浮动旋转按钮，几秒无操作后自动隐藏。[focus] 为 true 时让遥控器焦点落在按钮上，按 OK 即可旋转。 */
+    /** Show the rotate button, auto-hide when idle. [focus]: remote OK rotates. */
     private fun showRotateButton(focus: Boolean) {
         if (!usesRotateOverlay()) return
         btnRotateOverlay.visibility = View.VISIBLE
@@ -1724,7 +1724,7 @@ class PlayerActivity : AppCompatActivity() {
         btnRotateOverlay.visibility = View.GONE
     }
 
-    // 镜像/图片模式没有控制条，点一下屏幕任意位置呼出旋转按钮
+    // Mirror/image mode: tap anywhere for the rotate button
     private fun logDispatchLag(event: MotionEvent) {
         val now = android.os.SystemClock.uptimeMillis()
         val lag = now - event.eventTime
@@ -1813,7 +1813,7 @@ class PlayerActivity : AppCompatActivity() {
             addAction(ACTION_SET_SPEED)
             addAction(ACTION_SET_QUALITY_URL)
         }
-        // 同上：带 flags 的 registerReceiver 是 API 26 起才有的重载
+        // As above: registerReceiver with flags is API 26+
         ContextCompat.registerReceiver(
             this, controlReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
@@ -1839,13 +1839,13 @@ class PlayerActivity : AppCompatActivity() {
         super.onStop()
         if (isCurrentImage()) stopImageSlideShow() else player?.pause()
         stopProgressUpdates()
-        // 保留 isStreamInfoVisible，回到前台时自动恢复刷新
+        // Keep isStreamInfoVisible to resume on return
         streamInfoJob?.cancel()
         streamInfoJob = null
         reportPlaybackPosition()
     }
 
-    /** TV 屏保依据前台窗口的常亮标志，不能依赖解码器或 PlayerView 的 Surface。 */
+    /** TV screensaver checks the window's keep-screen-on flag, not the decoder or Surface. */
     private fun updateScreenOn() {
         val current = player
         val playing = current != null && current.playerError == null && current.playWhenReady &&
@@ -1891,7 +1891,7 @@ class PlayerActivity : AppCompatActivity() {
         val position = currentPlayer.currentPosition
         val duration = currentPlayer.duration.takeIf { it > 0 } ?: 0L
 
-        // 发送广播以更新 DLNA renderer 状态
+        // Broadcast to update DLNA renderer state
         val intent = Intent("com.cognizaunce.miracastreceiver.ACTION_UPDATE_POSITION").apply {
             putExtra("position", position)
             putExtra("duration", duration)
@@ -1903,8 +1903,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * TV 端本地退出/播放结束时通知 DLNA 渲染器状态归零，
-     * 否则 Emby 会一直认为该设备处于播放中，无法取消投屏或切换到新文件。
+     * Exit or end on the TV: reset the DLNA renderer state,
+     * or Emby thinks it is still playing and cannot stop or switch files.
      */
     private fun reportPlaybackStopped(endCastSession: Boolean = false, releaseDlnaMedia: Boolean = false) {
         if (castToken != null) {
@@ -1957,7 +1957,7 @@ class PlayerActivity : AppCompatActivity() {
         surfacePublisherStopped = true
         screenOnSessionActive = false
         isPlayerVisible = false
-        cropSession++ // 丢弃退出前尚未返回的取帧结果。
+        cropSession++ // Discard frame captures that return after exit.
         super.onDestroy()
         try {
             unregisterReceiver(controlReceiver)
@@ -1970,7 +1970,7 @@ class PlayerActivity : AppCompatActivity() {
         streamInfoJob?.cancel()
         streamInfoJob = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // RTP 接收器归 WfdServer 所有（会话结束时由它停止），这里不要碰
+        // WfdServer owns the RTP receiver; leave it alone
         updatePublishedMirrorSurface(mirrorSurfaceToken, null, null)
         mirrorTextureSurface?.release()
         mirrorTextureSurface = null
@@ -1981,16 +1981,16 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /**
-     * 退出播放界面的统一出口。遥控器返回键和手机端「停止投屏」都走这里。
+     * Single exit from the player: remote Back and "stop casting" on the phone.
      *
-     * 开关关闭时回电视桌面，但这里不能只用 finish()：设置页经常已经压在同一个任务栈底下
-     * （用户先在电视上打开过 App 看 IP 或改设置），单 finish() 只是把播放页弹掉，
-     * 露出来的是下面那一页，看起来就是「退出投屏又回到了这个应用」。
-     * 用 finishAffinity() 把同一任务里同 affinity 的页面一起结束，任务空下来才回到桌面。
-     * 实测 finishAndRemoveTask() 在部分电视固件上只关掉播放页、不动下面的页面，不可用。
+     * Switch off: go to the TV home screen. finish() alone may reveal the settings page
+     * below it in the task (opened earlier to check the IP),
+     * which looks like returning to this app.
+     * finishAffinity() ends every page in the task, so the home screen shows.
+     * finishAndRemoveTask() closes only the player on some TVs.
      *
-     * 开关打开时走另一条路：把设置页带到栈顶再结束播放页。用 CLEAR_TOP + SINGLE_TOP
-     * 复用已经在栈里的实例（否则会再叠一个设置页，返回一次才退干净）。
+     * Switch on: bring settings to the top, then end the player. CLEAR_TOP + SINGLE_TOP
+     * reuses the existing page instead of stacking another.
      */
     private fun exitPlayer() {
         if (playbackSessionId != -1L) PlaybackSessions.end(playbackSessionId)

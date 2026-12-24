@@ -1,22 +1,26 @@
-## 修复与改进
+# Upstream release notes: v1.2.18
 
-- 修复 v1.2.17 统一播放会话管理与华为 Cast+ SDK 音频焦点冲突的问题：Cast+ 继续参与会话接管和资源清理，音频焦点由 SDK 自行管理，避免开始播放时被应用自己的焦点丢失回调断开。隔离已释放焦点请求的迟到回调。关联 #24。
-- 合入 #50：Wi-Fi 重开或空闲 P2P 组失效后自动恢复 Miracast 发现；启动时安排巡检，延迟首次发现，避开建组期间的竞态。
-- 合入 #51：JMGO 固件通过厂商执行器调用 framework WFD API，启用与停止走同一路径，以本次异步回调结果判断操作状态，不放宽系统目录和 Wi-Fi socket 权限。通用免 Root 支持仍取决于固件能力。
-- 合入 #49：修正 Miracast 辅助程序的原生库解压配置及附近设备权限声明。
-- 增加正式包可见的 AirPlay 镜像输入尺寸日志，便于区分发送端分辨率和本地显示缩放。
+> Describes upstream's APKs, not builds of this fork. Huawei Cast+ was removed from this fork.
 
-## 安装包
+## Fixes and improvements
 
-- `armeabi-v7a`：ARM32 设备；`arm64-v8a`：ARM64 设备；不确定架构时选 `universal`。
-- 正式包名沿用 `top.jast.miracastreceiver`，使用原正式签名，可覆盖升级 v1.2.17 并保留设置；版本号 `1.2.18`，versionCode `27`，最低 Android 6.0。
-- 沿用 UxPlay AirPlay 后端。未改变 UxPlay 原生二进制，附带原生源码归档复用 v1.2.16 内容；应用源码见本 tag。
-- 本地测试电视使用的 `com.weekd.miracastreceiver` 是独立开发包，公开资源中不包含该包名的构建。
+- Fixes the conflict between v1.2.17's shared playback sessions and the Huawei Cast+ SDK's audio focus: Cast+ still takes part in session takeover and cleanup, but the SDK manages audio focus itself, so the app's own focus loss callback no longer ends playback at the start. Late callbacks of released focus requests are isolated. Related to #24.
+- Merged #50: Miracast discovery recovers after Wi-Fi is re-enabled or an idle P2P group fails; checks are scheduled at startup and the first discovery is delayed to avoid a race during group creation.
+- Merged #51: JMGO firmware calls the framework WFD API through the vendor executor. Start and stop use the same path and the asynchronous callback decides the result; permissions on system directories and the Wi-Fi socket are not loosened. General rootless support still depends on the firmware.
+- Merged #49: corrects the native library extraction setting for the Miracast helper and the nearby devices permission.
+- Logs the AirPlay mirror input size in release builds, to tell the sender's resolution from local scaling.
 
-## 验证与已知问题
+## Packages
 
-- 新增 7 个音频焦点回归测试，覆盖 Cast+ 接管焦点、跨协议替换、迟到回调、正常焦点丢失和焦点申请失败。
-- Cast+ 修复开发包已在 116（SONY KD-75X85L，Android 12）覆盖安装并确认接收就绪；nova 10 的实际连接、持续播放及跨协议切换仍待复验，不能将初始化成功视为完整投屏验证。
-- 测试提升 AirPlay 清晰度时，116 出现镜像照片后半屏反色，重启电视恢复。动态调用 `SurfaceHolder.setFixedSize()` 的候选改动已撤回，**本版本不包含该改动**。根因和回退后的长期稳定性仍待确认，不宣称已修复该现象。
-- #51 仍有两项 P2 待处理：停止清理失败/超时未汇总到最终结果；厂商执行器的成功回调可能覆盖期间产生的 P2P 失败状态。详情见 `KNOWN-ISSUES.md`。
-- 华为 Cast+、Google Cast 仍按实验性支持范围提供；尚未完成所有发送端、电视型号和协议组合的完整实机回归。
+- `armeabi-v7a` for ARM32, `arm64-v8a` for ARM64, `universal` if unsure.
+- Package name `top.jast.miracastreceiver`, original release signature, updates v1.2.17 and keeps settings; version `1.2.18`, versionCode `27`, minimum Android 6.0.
+- Uses the UxPlay AirPlay backend. The native binaries are unchanged; the source archive is the one from v1.2.16. The app source is in this tag.
+- `com.weekd.miracastreceiver`, used on the local test TV, is a separate development package and is not published.
+
+## Verification and known issues
+
+- Seven new audio focus regression tests cover Cast+ taking focus, replacement across protocols, late callbacks, normal focus loss and failed requests.
+- The Cast+ development build was installed on 116 (Sony KD-75X85L, Android 12) and the receiver was ready. Connecting a nova 10, continuous playback and switching protocols still need testing; a successful start is not a full casting test.
+- While testing sharper AirPlay on 116, half of the screen had inverted colors after mirroring a photo; restarting the TV fixed it. The candidate change with dynamic `SurfaceHolder.setFixedSize()` was withdrawn and is **not in this version**. The cause and long-term stability are unconfirmed, and this is not claimed as fixed.
+- #51 still has two open P2 items: cleanup failures/timeouts are not included in the final result, and the vendor executor's success callback may overwrite a P2P failure. See `KNOWN-ISSUES.md`.
+- Huawei Cast+ and Google Cast remain experimental; not every sender, TV and protocol was tested.

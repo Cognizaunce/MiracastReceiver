@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 默认语言（英文）。其他语言见 values-zh、values-zh-rTW 等目录，新增条目时要同步补齐。 -->
+<!-- Default (English). Add new entries to values-ja, values-ko etc. too. -->
 <resources>
     <string name="auto_rotate_to_fit">Auto-rotate to fit screen</string>
     <string name="app_name" translatable="false">Miracast Receiver</string>
 
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">Waiting for a cast connection…</string>
     <string name="device_ip">Device IP: %s</string>
     <string name="device_ip_fetching">Detecting…</string>
@@ -32,20 +32,20 @@
     <string name="status_miracast_wifi_disabled">Windows / Android screen mirroring needs Wi-Fi Direct. Enable Wi-Fi and reopen the app; an Ethernet connection alone is not enough.</string>
     <string name="status_permission_denied">Location permission not granted. Windows wireless casting is unavailable.</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">\"Display over other apps\" permission required</string>
     <string name="overlay_permission_message">When this app is not open (for example after auto-start on boot, or after returning to the home screen), the system blocks the cast screen from appearing, so casting seems to do nothing.\n\nPlease enable this permission for the app on the next settings page.</string>
     <string name="overlay_permission_open">Open settings</string>
     <string name="overlay_permission_later">Later</string>
     <string name="overlay_settings_missing">This device has no such settings page. Run via adb: appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">Cast request</string>
     <string name="allow">Allow</string>
     <string name="deny">Deny</string>
     <string name="remember_device">Remember this device</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">Connected</string>
     <string name="playing">Playing</string>
     <string name="status_paused">Paused</string>
@@ -71,7 +71,7 @@
     <string name="error_image_decode">Unable to decode image</string>
     <string name="status_slideshow_paused">Slideshow paused</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">More</string>
     <string name="menu_stream_info">Video info</string>
     <string name="menu_stream_info_hide">Hide video info</string>
@@ -87,7 +87,7 @@
     <string name="quality_original">Original</string>
     <string name="speed_title">Playback speed</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">Video info</string>
     <string name="info_source_resolution">Source resolution</string>
     <string name="info_display_resolution">Display resolution</string>
@@ -96,7 +96,7 @@
     <string name="info_bitrate">Bitrate</string>
     <string name="info_network_speed">Network speed</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">Cast image</string>
     <string name="cd_rotate_screen">Rotate screen</string>
     <string name="cd_previous">Previous</string>
@@ -105,7 +105,7 @@
     <string name="cd_fast_forward">Fast forward</string>
     <string name="cd_next">Next</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">Cast receiver service</string>
     <string name="notification_channel_description">Keeps the cast receiver service running</string>
     <string name="notification_waiting">Waiting for AirPlay / DLNA / Miracast connections</string>

@@ -4,15 +4,15 @@ import android.content.Context
 import timber.log.Timber
 import java.io.File
 /**
- * 通过 root 向 wpa_supplicant 注入 Wi-Fi Display Sink 的 WFD IE。
+ * Injects the WFD IE for a Wi-Fi Display sink into wpa_supplicant via root.
  *
- * 为什么必须走 root：Windows 靠扫描 beacon/probe response 里的 WFD IE 来发现无线显示器，
- * 而应用层调 `WifiP2pManager.setWFDInfo()` 需要 signature 级的 `CONFIGURE_WIFI_DISPLAY`
- * 权限，普通应用必定失败（实测：`SecurityException: Wifi Display Permission denied`）。
- * 唯一的绕法是直接和 wpa_supplicant 的控制 socket 对话，而那个 socket 需要 root + 合适的
- * SELinux 上下文，所以借助随 APK 打包的 [BINARY_NAME]（见 cpp/wfdctl.c）由 su 拉起。
+ * Why root: Windows finds wireless displays by the WFD IE in beacons/probe responses,
+ * but `WifiP2pManager.setWFDInfo()` needs the signature permission `CONFIGURE_WIFI_DISPLAY`
+ * and fails for apps (`SecurityException: Wifi Display Permission denied`).
+ * Only way around: wpa_supplicant's control socket, which needs root and the right
+ * SELinux context, so su runs the bundled [BINARY_NAME] (see cpp/wfdctl.c).
  *
- * 没有 root 时全部方法安全失败并返回 false —— Miracast 发现不了，其余投屏方式不受影响。
+ * Without root everything returns false: no Miracast discovery, other methods unaffected.
  */
 object WfdRootHelper {
     enum class AdvertiseResult { COMMAND_SENT, ROOT_UNAVAILABLE, HELPER_MISSING, SOCKET_UNAVAILABLE, COMMAND_FAILED }
@@ -23,7 +23,7 @@ object WfdRootHelper {
     @Volatile private var lastFrameworkToken: String? = null
     @Volatile private var lastFrameworkPort: Int = 7236
 
-    /** wpa_supplicant 控制 socket 的常见位置，按新旧顺序尝试。 */
+    /** Common control socket paths, newest first. */
     private val CTRL_SOCKET_PATHS = listOf(
         "/data/vendor/wifi/wpa/sockets/p2p-dev-wlan0",
         "/data/misc/wifi/sockets/p2p-dev-wlan0",
@@ -34,21 +34,21 @@ object WfdRootHelper {
     )
 
     /**
-     * WFD 设备信息子元素（子元素 0），共 6 字节负载：
-     *   0011 → 设备类型 primary sink(01) + 会话可用(bits4-5=01)
-     *   1c44 → RTSP 会话管理控制端口 7236
-     *   0032 → 最大吞吐 50 Mbps
-     * 前面的 0006 是子元素长度字段，wpa_supplicant 要求连长度一起给。
+     * WFD device info subelement (0), 6 bytes:
+     *   0011 → primary sink(01) + session available(bits4-5=01)
+     *   1c44 → RTSP control port 7236
+     *   0032 → max throughput 50 Mbps
+     * The leading 0006 is the length, required by wpa_supplicant.
      */
     private fun subelemHex(controlPort: Int, maxThroughputMbps: Int = 50): String =
         "0006" + "0011" +
             "%04x".format(controlPort) + "%04x".format(maxThroughputMbps)
 
     /**
-     * 注入 WFD IE，让本机以 Miracast Sink 的身份被发现。
+     * Inject the WFD IE so this device is found as a Miracast sink.
      *
-     * @param controlPort 我们在 IE 里宣告的 RTSP 控制端口（WFD 标准 7236）
-     * @return 是否成功执行（不代表 Windows 一定能发现，还取决于驱动是否支持 sink 模式）
+     * @param controlPort RTSP port in the IE (WFD standard 7236)
+     * @return command ran (discovery also depends on driver sink support)
      */
     fun advertiseSink(context: Context, controlPort: Int = 7236): Boolean =
         advertiseSinkResult(context, controlPort) == AdvertiseResult.COMMAND_SENT
@@ -91,21 +91,21 @@ object WfdRootHelper {
     }
 
     /**
-     * 无 root 路径：借厂商的 system(uid 1000) 执行器跑 [WfdSystemMain]。
+     * Rootless: run [WfdSystemMain] through the vendor's system (uid 1000) executor.
      *
-     * 只走 framework 路径：它由 ActionListener 返回真实结果，且不需要放宽
-     * /data/vendor 或 supplicant socket 的权限。framework 不可用时返回 false，
-     * 不再用 777/666 打开系统路径。
+     * Framework path only: ActionListener gives the real result, and no permissions on
+     * /data/vendor or the supplicant socket are loosened. False if unavailable;
+     * no more 777/666 on system paths.
      */
     fun advertiseViaSystemExecutor(context: Context, controlPort: Int = 7236): Boolean =
         advertiseViaFramework(context, controlPort)
 
     /**
-     * 以 uid 1000 运行 [WfdSystemMain]（app_process），直接调用框架的
-     * `WifiP2pManager.setWFDInfo()`。
+     * Run [WfdSystemMain] as uid 1000 (app_process), calling the framework's
+     * `WifiP2pManager.setWFDInfo()`.
      *
-     * 每次运行使用独立 token，helper 把本次 ActionListener 的真实结果写到
-     * `debug.jmgo.wfd.framework.<token>`；旧的成功属性不会被误读。
+     * Each run has its own token; the helper writes its ActionListener result to
+     * `debug.jmgo.wfd.framework.<token>`, so old results are never read.
      */
     fun advertiseViaFramework(context: Context, controlPort: Int = 7236): Boolean {
         val apk = context.applicationInfo?.sourceDir ?: return false
@@ -129,7 +129,7 @@ object WfdRootHelper {
         sp.getMethod("get", String::class.java).invoke(null, key) as? String
     }.getOrNull()
 
-    /** 该固件是否提供 system 级执行器（com.jmgo.systemapi）。 */
+    /** Firmware has a system executor (com.jmgo.systemapi). */
     fun isSystemExecutorAvailable(context: Context): Boolean = SystemExecClient.isInstalled(context)
 
     /** Rename the native P2P device while WFD is advertised. */
@@ -174,7 +174,7 @@ object WfdRootHelper {
         return ok
     }
 
-    /** 撤销 WFD 广播（关闭投屏接收/退出应用时调用），走与启用相同的路径。 */
+    /** Stop WFD advertising (receiver stopped / app exit), same path as start. */
     fun stopAdvertising(context: Context): Boolean {
         val advertised = lastFrameworkToken
         // Also run a best-effort framework disable when the advertisement may have been
@@ -199,7 +199,7 @@ object WfdRootHelper {
         return runAsRoot("${binary.absolutePath} $socketPath \"SET wifi_display 0\"")
     }
 
-    /** 设备是否可用 root（用于 UI 提示 Miracast 是否可能工作）。 */
+    /** Root available (UI hint for Miracast). */
     fun isRootAvailable(): Boolean = runAsRoot("test \"$(id -u)\" = 0")
 
     private fun runAsRoot(command: String): Boolean = try {

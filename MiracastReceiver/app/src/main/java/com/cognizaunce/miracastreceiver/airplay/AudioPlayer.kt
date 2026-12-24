@@ -219,9 +219,9 @@ class AudioPlayer {
      * @param channels   Number of channels (1 = mono, 2 = stereo)
      */
     /**
-     * 写入 PCM。带 WRITE_NON_BLOCKING 标志的 write 重载是 API 23 起才有的，
-     * minSdk 是 21，低版本只能用老式 write（阻塞语义）。这条路径每包都会走，
-     * 在 Android 5.x 上直接调新重载会 NoSuchMethodError。
+     * Write PCM. WRITE_NON_BLOCKING overload is API 23+, minSdk is 21;
+     * older versions use the legacy blocking write. Hot path:
+     * the new overload throws NoSuchMethodError on Android 5.x.
      */
     private fun writePcm(pcm: ByteArray) {
         val track = audioTrack ?: return
@@ -254,8 +254,8 @@ class AudioPlayer {
         // Use 2x the minimum buffer size for more stability
         val bufferSize = minBufferSize * 2
 
-        // AudioTrack.Builder 是 API 23 起才有的，而 minSdk 是 21 ——
-        // Android 5.x 上直接用会 NoSuchMethodError，只能回退到已废弃的老式构造函数。
+        // AudioTrack.Builder is API 23+, minSdk is 21;
+        // Android 5.x throws NoSuchMethodError, so use the deprecated constructor.
         audioTrack = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             AudioTrack.Builder()
                 .setAudioAttributes(

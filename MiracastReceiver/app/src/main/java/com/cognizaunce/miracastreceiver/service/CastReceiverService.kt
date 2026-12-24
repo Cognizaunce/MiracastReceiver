@@ -44,13 +44,13 @@ import java.util.UUID
 import com.cognizaunce.miracastreceiver.service.PlaybackSessionManager.Source
 
 /**
- * 投屏接收后台服务
- * 保持应用在后台持续监听投屏连接
+ * Background service that receives casts
+ * Keeps listening for casts in the background
  */
 class CastReceiverService : Service() {
 
     companion object {
-        /** 由 BootReceiver 设置：标记这次启动来自开机广播。 */
+        /** Set by BootReceiver: started from the boot broadcast. */
         const val EXTRA_FROM_BOOT = "from_boot"
 
         private const val ACTION_STOP_CAST = "com.cognizaunce.miracastreceiver.STOP_CAST"
@@ -59,7 +59,7 @@ class CastReceiverService : Service() {
         private const val ACTION_UPDATE_POSITION = "com.cognizaunce.miracastreceiver.ACTION_UPDATE_POSITION"
         private const val ACTION_PLAYBACK_STOPPED = "com.cognizaunce.miracastreceiver.ACTION_PLAYBACK_STOPPED"
 
-        /** 局域网接收器等待 IP 的轮询间隔。 */
+        /** LAN receivers' IP polling interval. */
         private const val NETWORK_RETRY_INTERVAL_MS = 5_000L
         // Serialize root commands and cleanup without blocking the service/UI thread.
         private val wfdRootExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -73,14 +73,14 @@ class CastReceiverService : Service() {
     private lateinit var upnpHttpServer: UpnpHttpServer
     private lateinit var wfdServer: WfdServer
     private lateinit var wifiDirectManager: WifiDirectManager
-    /** 局域网接收器已启动；防止重复 onStartCommand 再建一套接收器。 */
+    /** LAN receivers started; stops repeated onStartCommand from creating more. */
     private var servicesStarted = false
     private var miracastStarted = false
     private lateinit var deviceUuid: String
     private var airPlayPlayerStarted = false
     private var airPlaySession: PlaybackSessionManager.Session? = null
 
-    /** initReceivers() 是否已经跑过：没跑过时那些 lateinit 字段不能碰。 */
+    /** initReceivers() has run; lateinit fields are off limits before that. */
     private var initialized = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private var networkWaitRunnable: Runnable? = null
@@ -140,7 +140,7 @@ class CastReceiverService : Service() {
         }
     }
 
-    /** 通知、DLNA 默认标题等文案跟随应用内选择的语言 */
+    /** Notifications, default DLNA title etc. follow the in-app language */
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -153,19 +153,19 @@ class CastReceiverService : Service() {
         registerPlayerStateReceiver()
         Timber.i("CastReceiverService created")
         createNotificationChannel()
-        // startForeground 放在 onStartCommand 里：前台服务类型要看这次是不是开机拉起的
-        // （Android 15 起 BOOT_COMPLETED 不允许启动 mediaPlayback 类型）。
+        // startForeground is in onStartCommand: the type depends on a boot start
+        // (Android 15+ forbids mediaPlayback from BOOT_COMPLETED).
     }
 
     /**
-     * 局域网接收器初始化。开机启动时网络还没就绪，DLNA/SSDP 需要本机 IP 才能正确绑定，
-     * 所以推迟到 [startWhenNetworkReady] 拿到 IP 之后再做，且只做一次。
+     * Init LAN receivers. DLNA/SSDP need the local IP to bind,
+     * so this runs once, after [startWhenNetworkReady] has it.
      */
     private fun initReceivers() {
         if (initialized) return
         initialized = true
 
-        // 初始化设备 UUID
+        // Initialize the device UUID
         deviceUuid = generateDeviceUuid()
 
         // A 4K display alone is insufficient: macOS may choose HEVC even when the
@@ -181,7 +181,7 @@ class CastReceiverService : Service() {
         val deviceName = DeviceInfoProvider(this).getDeviceName()
         Timber.i("AirPlay mirror advertised resolution: ${mirrorResolution.first}x${mirrorResolution.second}")
 
-        // 初始化 AirPlay 2 接收器（基于 PhairPlay 实现，支持 iOS 屏幕镜像）
+        // Init the AirPlay 2 receiver (from PhairPlay, iOS mirroring)
         airPlayReceiver = AirPlayReceiver(
             context = this,
             displayName = deviceName,
@@ -225,7 +225,7 @@ class CastReceiverService : Service() {
             onSenderNameChanged = { sender -> Timber.i("AirPlay sender: $sender") }
         )
 
-        // 初始化 DLNA/UPnP 服务
+        // Initialize the DLNA/UPnP services
         initDlnaServices()
         castPlayerBridge = CastPlayerBridge(this)
         googleCastReceiver = GoogleCastReceiver(this, deviceName, deviceUuid, castPlayerBridge.session)
@@ -238,17 +238,17 @@ class CastReceiverService : Service() {
             addAction(ACTION_UPDATE_POSITION)
             addAction(ACTION_PLAYBACK_STOPPED)
         }
-        // ContextCompat 而非直接调用：带 flags 的重载是 API 26 才有的，
-        // 老电视（Android 5/6/7）上直接调会 NoSuchMethodError 闪退。
+        // ContextCompat: the overload with flags is API 26+;
+        // a direct call crashes Android 5/6/7 (NoSuchMethodError).
         ContextCompat.registerReceiver(
             this, playerStateReceiver, playerStateFilter, ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
 
     private fun getBestDisplayResolution(): Pair<Int, Int> {
-        // Display.getSupportedModes / getMode 是 API 23 起才有的，而 minSdk 是 21。
-        // 这个方法在服务 onCreate 里调用，低版本上直接调会 NoSuchMethodError 闪退，
-        // 所以 Android 5.x 直接用 displayMetrics（精度略低但够用）。
+        // Display.getSupportedModes / getMode are API 23+, minSdk is 21.
+        // Called in onCreate, so a direct call crashes older versions;
+        // Android 5.x uses displayMetrics (less precise, good enough).
         var width = resources.displayMetrics.widthPixels
         var height = resources.displayMetrics.heightPixels
 
@@ -285,7 +285,7 @@ class CastReceiverService : Service() {
             }
         }
 
-        // 初始化 Wi-Fi Direct 以支持 Windows 无线显示器发现
+        // Init Wi-Fi Direct for Windows wireless display discovery
         wifiDirectManager = WifiDirectManager(this, DeviceInfoProvider(this).getDeviceName()).apply {
             onStartupState = stateChanged@{ state ->
                 if (stopping) return@stateChanged
@@ -317,14 +317,14 @@ class CastReceiverService : Service() {
         val deviceInfoProvider = DeviceInfoProvider(this)
         val localIp = NetworkUtils.getLocalIpAddress(this) ?: "127.0.0.1"
 
-        // 创建 DLNA MediaRenderer
+        // Create the DLNA MediaRenderer
         dlnaRenderer = DlnaMediaRenderer()
 
-        // 设置回调
+        // Set the callbacks
         dlnaRenderer.onSetUri = { uri, metadata ->
             Timber.i("DLNA SetURI: $uri")
             val state = dlnaRenderer.getState()
-            // 启动 PlayerActivity 并播放
+            // Start PlayerActivity and play
             val intent = Intent(this, com.cognizaunce.miracastreceiver.ui.PlayerActivity::class.java).apply {
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_SOURCE_TYPE, "DLNA")
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_DLNA_SESSION_ID, dlnaRenderer.getMediaSessionId())
@@ -357,7 +357,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onPlay = {
             Timber.i("DLNA Play")
-            // 发送播放广播到 PlayerActivity
+            // Send the play broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_PLAY).apply {
                 setPackage(packageName)
             }
@@ -366,7 +366,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onPause = {
             Timber.i("DLNA Pause")
-            // 发送暂停广播到 PlayerActivity
+            // Send the pause broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_PAUSE).apply {
                 setPackage(packageName)
             }
@@ -375,7 +375,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onStop = {
             Timber.i("DLNA Stop")
-            // 发送停止广播到 PlayerActivity
+            // Send the stop broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_STOP).apply {
                 setPackage(packageName)
             }
@@ -396,7 +396,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onSeek = { position ->
             Timber.i("DLNA Seek: $position")
-            // 发送跳转广播到 PlayerActivity
+            // Send the seek broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_SEEK).apply {
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_SEEK_POSITION, position)
                 setPackage(packageName)
@@ -406,7 +406,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onVolumeChanged = { volume ->
             Timber.i("DLNA Volume: $volume")
-            // 发送音量广播到 PlayerActivity
+            // Send the volume broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_SET_VOLUME).apply {
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_VOLUME, volume)
                 setPackage(packageName)
@@ -416,7 +416,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onSpeedChanged = { speed ->
             Timber.i("DLNA Speed: $speed")
-            // 发送播放速度广播到 PlayerActivity
+            // Send the playback speed broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_SET_SPEED).apply {
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_SPEED, speed)
                 setPackage(packageName)
@@ -426,7 +426,7 @@ class CastReceiverService : Service() {
 
         dlnaRenderer.onQualityUriChanged = { uri ->
             Timber.i("DLNA Quality URI: $uri")
-            // 发送画质 URI 变化广播到 PlayerActivity
+            // Send the quality URI change broadcast to PlayerActivity
             val intent = Intent(com.cognizaunce.miracastreceiver.ui.PlayerActivity.ACTION_SET_QUALITY_URL).apply {
                 putExtra(com.cognizaunce.miracastreceiver.ui.PlayerActivity.EXTRA_QUALITY_URI, uri)
                 setPackage(packageName)
@@ -434,7 +434,7 @@ class CastReceiverService : Service() {
             sendDlnaCommand(intent)
         }
 
-        // 创建 UPnP HTTP 服务器
+        // Create the UPnP HTTP server
         upnpHttpServer = UpnpHttpServer(
             context = this,
             renderer = dlnaRenderer,
@@ -446,7 +446,7 @@ class CastReceiverService : Service() {
             port = 8080
         )
 
-        // 创建 SSDP 服务器
+        // Create the SSDP server
         ssdpServer = SsdpServer(
             context = this,
             deviceUuid = deviceUuid,
@@ -467,7 +467,7 @@ class CastReceiverService : Service() {
     }
 
     private fun extractTitle(metadata: String): String {
-        // 简单解析 DIDL-Lite metadata 中的 title
+        // Simple parsing of the title in DIDL-Lite metadata
         val titlePattern = Regex("<dc:title>(.*?)</dc:title>", RegexOption.IGNORE_CASE)
         val match = titlePattern.find(metadata)
         return match?.groupValues?.getOrNull(1) ?: getString(R.string.title_dlna)
@@ -495,11 +495,11 @@ class CastReceiverService : Service() {
     }
 
     /**
-     * 前台服务类型：
-     * - 正常从界面启动用 mediaPlayback（投屏播放）；
-     * - 开机自启必须避开 mediaPlayback —— Android 15 起从 BOOT_COMPLETED 启动该类型
-     *   会抛 ForegroundServiceStartNotAllowedException，改用 connectedDevice
-     *   （本来也符合"接收局域网设备投屏"的语义，CHANGE_WIFI_STATE 已满足前提条件）。
+     * Foreground service type:
+     * - a normal start from the UI uses mediaPlayback (cast playback);
+     * - boot start must avoid mediaPlayback: Android 15+ throws
+     *   ForegroundServiceStartNotAllowedException, so use connectedDevice
+     *   (fits LAN casting; CHANGE_WIFI_STATE meets the requirement).
      */
     private fun startForegroundCompat(fromBoot: Boolean) {
         val type = if (fromBoot) {
@@ -507,26 +507,26 @@ class CastReceiverService : Service() {
         } else {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         }
-        // ServiceCompat：type 参数在 API 29 以下会被忽略，老电视上不会崩。
+        // ServiceCompat ignores the type below API 29; safe on old TVs.
         ServiceCompat.startForeground(this, NOTIFICATION_ID, createNotification(), type)
     }
 
     /**
-     * 等到拿得到局域网 IP 再启动 AirPlay/DLNA/Google Cast 等局域网接收器。
-     * Miracast 已独立启动，不受此处的 IP 等待影响。
+     * Start LAN receivers (AirPlay/DLNA/Google Cast) once there is a LAN IP.
+     * Miracast starts separately, without waiting.
      *
-     * 开机自启时 Wi-Fi 往往还在连，这时候启动 SSDP/mDNS 会绑到错误的地址，
-     * 结果就是服务活着但手机搜不到设备。这里每 5 秒看一次，直到 IP 就绪或服务停止。
+     * At boot Wi-Fi is often still connecting; SSDP/mDNS would bind the wrong address
+     * and phones would find nothing. Check every 5s until ready or stopped.
      */
     private fun startWhenNetworkReady() {
         if (stopping) return
         networkWaitRunnable?.let { mainHandler.removeCallbacks(it) }
         networkWaitRunnable = null
 
-        // 服务已在运行时再次 onStartCommand（例如首次授予 Wi-Fi Direct 权限后界面重启服务）：
-        // Wi-Fi Direct 已在 startMiracast 中重试。重新初始化会再建一套 AirPlay/DLNA
-        // 接收器，新的绑不上 7000 端口，旧的却还在接连接 —— 视频投送的事件通道就落到了
-        // 失效的那一套上，iPhone 收不到播放状态。
+        // onStartCommand while running (e.g. after Wi-Fi Direct permission):
+        // startMiracast already retried. Re-init would add a second AirPlay/DLNA set
+        // that cannot bind port 7000 while the old one keeps accepting, so video events
+        // reach the dead set and iPhone gets no playback state.
         if (servicesStarted) {
             return
         }
@@ -548,12 +548,12 @@ class CastReceiverService : Service() {
 
     private fun startLanServices() {
         servicesStarted = true
-        // 启动 AirPlay 2 接收器
+        // Start the AirPlay 2 receiver
         airPlayReceiver.start()
-        // Surface 重建时，恢复 AirPlay URL 视频与屏幕镜像的输出
+        // Surface recreated: restore AirPlay URL video and mirroring output
         com.cognizaunce.miracastreceiver.ui.PlayerActivity.mirrorSurfaceListener = { airPlayReceiver.onVideoSurfaceChanged() }
 
-        // 启动 DLNA/UPnP 服务
+        // Start the DLNA/UPnP services
         upnpHttpServer.start()
         ssdpServer.start()
         googleCastReceiver.start()
@@ -562,11 +562,11 @@ class CastReceiverService : Service() {
         Timber.i("LAN cast services started (AirPlay + DLNA + experimental Google Cast)")
     }
 
-    /** Wi-Fi Direct 可在没有路由器连接或局域网 IP 时工作。 */
+    /** Wi-Fi Direct needs no router or LAN IP. */
     private fun startMiracast() {
         if (stopping) return
         if (miracastStarted) {
-            // 权限授予后再次启动服务时，仅重试发现，不重建 WFD 会话接收器。
+            // Restarted after permission: retry discovery only, keep the WFD receiver.
             runCatching { wifiDirectManager.start() }
             return
         }
@@ -659,7 +659,7 @@ class CastReceiverService : Service() {
         }
     }
 
-    /** 用户从最近任务里划掉应用时也要断开投屏，否则发送端会以为连接还在。 */
+    /** Swiped from recents: disconnect too, or the sender thinks it is still casting. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Android can prune an older player task while a newer one is on screen.
         val tasks = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
@@ -686,7 +686,7 @@ class CastReceiverService : Service() {
         networkWaitRunnable?.let { mainHandler.removeCallbacks(it) }
         networkWaitRunnable = null
 
-        // 即使仍在等待局域网，也必须释放已启动的 WFD/P2P 及系统广播。
+        // Even while waiting for LAN, release WFD/P2P and the broadcast receiver.
         if (miracastStarted) shutdownMiracast()
 
         try {
@@ -695,14 +695,14 @@ class CastReceiverService : Service() {
             Timber.e(e, "Error unregistering playerStateReceiver")
         }
 
-        // 局域网接收器可能尚未初始化。
+        // The LAN receivers may not be initialized yet.
         if (!initialized) return
 
-        // 停止 AirPlay 2 接收器
+        // Stop the AirPlay 2 receiver
         com.cognizaunce.miracastreceiver.ui.PlayerActivity.mirrorSurfaceListener = null
         airPlayReceiver.stop()
 
-        // 停止 DLNA/UPnP 服务
+        // Stop the DLNA/UPnP services
         ssdpServer.stop()
         upnpHttpServer.stop()
         googleCastReceiver.stop()
@@ -710,10 +710,10 @@ class CastReceiverService : Service() {
     }
 
     /**
-     * 断开 Miracast 并停止对外广播。
+     * Disconnect Miracast and stop advertising.
      *
-     * 注意 WFD IE 和 P2P 组都存在 wpa_supplicant（系统进程）里，**不随应用退出而消失**。
-     * 不主动撤销的话，应用关掉之后 Windows 依然能搜到这台设备并尝试连接。
+     * WFD IE and P2P group live in wpa_supplicant and **outlive the app**.
+     * If not removed, Windows still finds this device after the app closes.
      */
     private fun shutdownMiracast() {
         stopping = true
@@ -729,7 +729,7 @@ class CastReceiverService : Service() {
     }
 
     private fun generateDeviceUuid(): String {
-        // 使用设备信息生成一致的 UUID
+        // Generate a stable UUID from the device info
         val deviceId = "${Build.MANUFACTURER}-${Build.MODEL}-${Build.SERIAL}"
         return UUID.nameUUIDFromBytes(deviceId.toByteArray()).toString()
     }
@@ -738,7 +738,7 @@ class CastReceiverService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                // 渠道已存在时再次创建只会更新名称和描述，切换系统语言后重启服务即可跟着变
+                // Recreating a channel only updates its name/description, so restarts apply a new language
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {

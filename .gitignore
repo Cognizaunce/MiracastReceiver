@@ -97,11 +97,6 @@ docs/
 *~
 
 # Private notes and plans (keep in local repo only)
-开发进度.md
-安卓电视投屏工具开发计划.md
-快速开始.md
-项目总结.md
-Android开发环境配置.md
 setup-android-env.bat
 
 # Sender app (separate project)
@@ -112,7 +107,7 @@ apksigner
 
 # Release build artifacts (kept locally / attached to GitHub Releases only)
 releases/
-# tools/ 下的诊断工具编译产物（ARM 二进制，源码已跟踪，按需重新编译）
+# Build output of the diagnostic tools in tools/ (ARM binaries; the source is tracked, rebuild as needed)
 tools/wfdprobe
 tools/rtsptry
 tools/wfdsink

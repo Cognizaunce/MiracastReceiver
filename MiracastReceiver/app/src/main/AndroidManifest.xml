@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 网络权限 -->
+    <!-- Network permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -10,33 +10,33 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Android 12 及以下的 Wi-Fi Direct 保留定位权限；Android 12+ 必须同时声明 FINE 和 COARSE。 -->
+    <!-- Wi-Fi Direct needs location up to Android 12; Android 12+ requires declaring both FINE and COARSE -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Wi-Fi Direct 不推导物理位置，Android 13+ 使用附近设备权限时无需额外开启定位。 -->
+    <!-- Not used for location, so Android 13+ needs no location permission -->
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
 
-    <!-- Wi-Fi Direct / Miracast 发现 -->
+    <!-- Wi-Fi Direct / Miracast discovery -->
     <uses-feature
         android:name="android.hardware.wifi.direct"
         android:required="false" />
 
-    <!-- 前台服务权限 -->
+    <!-- Foreground service permissions -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- 开机自启时用 connectedDevice 类型，Android 15 起 BOOT_COMPLETED 不允许启动 mediaPlayback -->
+    <!-- Boot start uses connectedDevice: Android 15+ forbids mediaPlayback from BOOT_COMPLETED -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
-    <!-- 开机自动启动接收服务 -->
+    <!-- Start the receiver service on boot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- 后台拉起播放页：Android 10+ 禁止后台启动 Activity，只有前台服务不够，
-         持有「显示在其他应用上层」权限的应用可豁免，否则应用不在前台时投屏没有画面 -->
+    <!-- Open the player from background: Android 10+ blocks this, even from a foreground service.
+         Overlay permission exempts the app; without it, no picture unless in front -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- TV 特性声明 -->
+    <!-- TV features -->
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
@@ -61,7 +61,7 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="31">
 
-        <!-- 主 Activity - TV Launcher 入口 -->
+        <!-- Main activity - TV launcher entry point -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
@@ -74,7 +74,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 投屏播放 Activity -->
+        <!-- Cast player activity -->
         <activity
             android:name=".ui.PlayerActivity"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize"
@@ -83,14 +83,14 @@
             android:screenOrientation="sensorLandscape"
             android:theme="@style/Theme.Leanback.Fullscreen" />
 
-        <!-- 投屏接收服务 -->
+        <!-- Cast receiver service -->
         <service
             android:name=".service.CastReceiverService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|connectedDevice" />
 
-        <!-- 开机自启：把接收服务拉起来，不打开界面 -->
+        <!-- Start the receiver on boot, without UI -->
         <receiver
             android:name=".receiver.BootReceiver"
             android:enabled="true"

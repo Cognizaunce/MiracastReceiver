@@ -1,23 +1,23 @@
 /*
- * wfdsink —— Wi-Fi Display Sink 的 RTSP 握手探针（一次性诊断工具，不属于 App）
+ * wfdsink — RTSP handshake probe for a Wi-Fi Display sink (one-off diagnostic, not part of the app)
  *
- * 已经实测确认：WFD Source（Windows）才是 RTSP 监听方，Sink 必须主动连过去。
- * 本工具手工走完 M1–M7 全流程，目的是试出 Windows 能接受的能力集参数，
- * 再据此重写 app 里的 WfdServer / WfdSessionHandler。
+ * Tested: the WFD source (Windows) listens for RTSP, the sink connects.
+ * Walks M1–M7 by hand to find capabilities Windows accepts,
+ * for the app's WfdServer / WfdSessionHandler.
  *
- * 消息序列：
- *   M1  Source → Sink   OPTIONS          本工具回 200 + Public
- *   M2  Sink   → Source OPTIONS          本工具主动发
- *   M3  Source → Sink   GET_PARAMETER    本工具回能力集
- *   M4  Source → Sink   SET_PARAMETER    选定参数，回 200
- *   M5  Source → Sink   SET_PARAMETER    wfd_trigger_method: SETUP，回 200
- *   M6  Sink   → Source SETUP            本工具主动发，带 client_port
- *   M7  Sink   → Source PLAY             本工具主动发
- *   之后 RTP 流入本地 UDP 端口
+ * Message sequence:
+ *   M1  Source → Sink   OPTIONS          reply 200 + Public
+ *   M2  Sink   → Source OPTIONS          sent by us
+ *   M3  Source → Sink   GET_PARAMETER    reply capabilities
+ *   M4  Source → Sink   SET_PARAMETER    chosen parameters, reply 200
+ *   M5  Source → Sink   SET_PARAMETER    wfd_trigger_method: SETUP, reply 200
+ *   M6  Sink   → Source SETUP            sent by us, with client_port
+ *   M7  Sink   → Source PLAY             sent by us
+ *   then RTP arrives on the local UDP port
  *
- * 编译（NDK）：
+ * Build (NDK):
  *   aarch64-linux-android21-clang wfdsink.c -o wfdsink
- * 用法：
+ * Usage:
  *   ./wfdsink <source_ip> [rtsp_port] [rtp_port] [video_formats]
  *   ./wfdsink 192.168.49.163 7236 19000
  */
@@ -36,17 +36,17 @@
 
 static int rtsp_fd = -1;
 static int rtp_fd = -1;
-static int out_cseq = 0;               /* 我们主动发起的请求用的 CSeq */
+static int out_cseq = 0;               /* CSeq for our requests */
 static char session_id[128] = "";
 static char presentation_url[512] = "";
 static char rtp_port_str[16];
 
-/* 可通过命令行覆盖的能力集 */
+/* Capabilities, overridable on the command line */
 static const char *video_formats =
     "00 00 02 04 0001DEFF 00000000 00000000 00 0000 0000 00 none none";
 static const char *audio_codecs = "AAC 00000001 00";
 
-/* ─── 工具函数 ──────────────────────────────────────────────────────── */
+/* ─── Helpers */ ──────────────────────────────────────────────────────────────
 
 static void msleep(int ms)
 {
@@ -75,13 +75,13 @@ static int send_msg(const char *msg)
 {
     show("<<", msg);
     if (send(rtsp_fd, msg, strlen(msg), 0) < 0) {
-        fprintf(stderr, "send 失败: %s\n", strerror(errno));
+        fprintf(stderr, "send failed: %s\n", strerror(errno));
         return -1;
     }
     return 0;
 }
 
-/* 读一条完整的 RTSP 消息（头部 + 按 Content-Length 读 body） */
+/* Read one RTSP message (headers + Content-Length body) */
 static int read_msg(char *buf, int cap)
 {
     int len = 0;
@@ -122,10 +122,10 @@ static int get_cseq(const char *msg)
 }
 
 /*
- * 从消息里抽取某个头部/参数的值，写入 out。
- * stop_at_space 用于 wfd_presentation_URL —— 它带两个值（URL0 URL1），
- * 例如 "rtsp://.../streamid=0 none"，只能取第一个，否则拼出来的
- * SETUP 请求行会多一段，Windows 会当成畸形请求直接断链。
+ * Copy a header/parameter value from a message into out.
+ * stop_at_space: wfd_presentation_URL has two values (URL0 URL1),
+ * e.g. "rtsp://.../streamid=0 none"; use only the first, or
+ * SETUP is malformed and Windows disconnects.
  */
 static int extract2(const char *msg, const char *key, char *out, int cap,
                     int stop_at_space)
@@ -156,7 +156,7 @@ static int extract(const char *msg, const char *key, char *out, int cap)
     return extract2(msg, key, out, cap, 0);
 }
 
-/* ─── M1 / M3 / M4 / M5：响应 Source 发来的请求 ──────────────────────── */
+/* ─── M1 / M3 / M4 / M5: answer the source */ ─────────────────────────────────
 
 static void respond_options(int cseq)
 {
@@ -175,7 +175,7 @@ static void respond_get_parameter(int cseq, const char *req)
     char body[2048] = "";
     char msg[4096];
 
-    /* Source 问什么就答什么 —— 少答一项都可能导致它直接放弃 */
+    /* Answer everything asked; one missing item can make it give up */
     if (strstr(req, "wfd_video_formats")) {
         strcat(body, "wfd_video_formats: ");
         strcat(body, video_formats);
@@ -187,7 +187,7 @@ static void respond_get_parameter(int cseq, const char *req)
         strcat(body, "\r\n");
     }
     if (strstr(req, "wfd_client_rtp_ports")) {
-        /* 关键：告诉 Source 往哪个 UDP 端口发 RTP */
+        /* Required: UDP port for RTP */
         strcat(body, "wfd_client_rtp_ports: RTP/AVP/UDP;unicast ");
         strcat(body, rtp_port_str);
         strcat(body, " 0 mode=play\r\n");
@@ -225,7 +225,7 @@ static void respond_ok(int cseq)
     send_msg(msg);
 }
 
-/* ─── M2 / M6 / M7：我们主动发起的请求 ───────────────────────────────── */
+/* ─── M2 / M6 / M7: our requests */ ───────────────────────────────────────────
 
 static void send_options(void)
 {
@@ -263,7 +263,7 @@ static void send_play(void)
     send_msg(msg);
 }
 
-/* ─── RTP 接收统计 ──────────────────────────────────────────────────── */
+/* ─── RTP statistics */ ───────────────────────────────────────────────────────
 
 static int open_rtp(int port)
 {
@@ -276,10 +276,10 @@ static int open_rtp(int port)
     a.sin_addr.s_addr = htonl(INADDR_ANY);
     a.sin_port = htons((unsigned short) port);
     if (bind(rtp_fd, (struct sockaddr *) &a, sizeof(a)) < 0) {
-        fprintf(stderr, "RTP 端口 %d 绑定失败: %s\n", port, strerror(errno));
+        fprintf(stderr, "Could not bind RTP port %d: %s\n", port, strerror(errno));
         return -1;
     }
-    printf("[RTP] 已监听 UDP %d\n\n", port);
+    printf("[RTP] Listening on UDP %d\n\n", port);
     return 0;
 }
 
@@ -294,7 +294,7 @@ static void watch_rtp(int seconds)
     tv.tv_usec = 0;
     setsockopt(rtp_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
-    printf("\n[RTP] 开始统计 %d 秒...\n", seconds);
+    printf("\n[RTP] Collecting statistics for %d seconds...\n", seconds);
     fflush(stdout);
 
     while (time(NULL) - start < seconds) {
@@ -303,17 +303,17 @@ static void watch_rtp(int seconds)
             packets++;
             bytes += n;
             if (packets == 1) {
-                printf("\n*** 收到第一个 RTP 包！%d 字节，负载类型 0x%02x ***\n",
+                printf("\n*** Received the first RTP packet! %d bytes, payload type 0x%02x ***\n",
                        (int) n, (unsigned char) buf[1] & 0x7f);
                 fflush(stdout);
             }
         }
     }
-    printf("\n[RTP] %d 秒内收到 %ld 个包，共 %ld 字节（%.1f kbps）\n",
+    printf("\n[RTP] In %d seconds: %ld packets, %ld bytes total (%.1f kbps)\n",
            seconds, packets, bytes, bytes * 8.0 / seconds / 1000.0);
 }
 
-/* ─── 主流程 ────────────────────────────────────────────────────────── */
+/* ─── Main */ ─────────────────────────────────────────────────────────────────
 
 int main(int argc, char *argv[])
 {
@@ -327,7 +327,7 @@ int main(int argc, char *argv[])
 
     if (argc < 2) {
         fprintf(stderr,
-                "用法: %s <source_ip> [rtsp_port] [rtp_port] [video_formats]\n",
+                "Usage: %s <source_ip> [rtsp_port] [rtp_port] [video_formats]\n",
                 argv[0]);
         return 2;
     }
@@ -350,14 +350,14 @@ int main(int argc, char *argv[])
     addr.sin_port = htons((unsigned short) rtsp_port);
     inet_pton(AF_INET, ip, &addr.sin_addr);
 
-    printf("等待并连接 Source %s:%d ...\n", ip, rtsp_port);
+    printf("Waiting to connect to source %s:%d ...\n", ip, rtsp_port);
     fflush(stdout);
     start = time(NULL);
     while (time(NULL) - start < 90) {
         attempt++;
         rtsp_fd = socket(AF_INET, SOCK_STREAM, 0);
         if (connect(rtsp_fd, (struct sockaddr *) &addr, sizeof(addr)) == 0) {
-            printf("已连接（第 %d 次尝试）\n\n", attempt);
+            printf("Connected (attempt %d)\n\n", attempt);
             break;
         }
         close(rtsp_fd);
@@ -365,7 +365,7 @@ int main(int argc, char *argv[])
         msleep(500);
     }
     if (rtsp_fd < 0) {
-        printf("连不上 Source，先在 Windows 上发起投屏再运行本工具\n");
+        printf("Could not connect to the source. Start casting on Windows before running this tool\n");
         return 1;
     }
 
@@ -373,39 +373,39 @@ int main(int argc, char *argv[])
     tv.tv_usec = 0;
     setsockopt(rtsp_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
-    /* RTSP 主循环：请求就响应，响应就推进状态机 */
+    /* Main loop: answer requests, responses advance the state */
     for (;;) {
         int n = read_msg(buf, sizeof(buf));
         if (n <= 0) {
-            printf("\n连接结束（%s）\n", n == 0 ? "对端关闭" : strerror(errno));
+            printf("\nConnection ended (%s)\n", n == 0 ? "closed by peer" : strerror(errno));
             break;
         }
 
         if (strncmp(buf, "RTSP/1.0", 8) == 0) {
-            /* 这是对我们请求的响应 */
+            /* Response to our request */
             if (strstr(buf, "Session:") && session_id[0] == '\0') {
                 extract(buf, "Session:", session_id, sizeof(session_id));
-                printf("[会话] Session = %s，发送 M7 PLAY\n\n", session_id);
+                printf("[session] Session = %s, sending M7 PLAY\n\n", session_id);
                 send_play();
                 played = 1;
             } else if (played) {
-                printf("[会话] PLAY 已确认，等待 RTP\n");
+                printf("[session] PLAY confirmed, waiting for RTP\n");
                 watch_rtp(15);
                 break;
             }
             continue;
         }
 
-        /* 这是 Source 发来的请求 */
+        /* Request from the source */
         {
             int cseq = get_cseq(buf);
             if (strncmp(buf, "OPTIONS", 7) == 0) {
                 respond_options(cseq);
-                printf("[流程] M1 已响应，发送 M2\n\n");
+                printf("[flow] M1 answered, sending M2\n\n");
                 send_options();
             } else if (strncmp(buf, "GET_PARAMETER", 13) == 0) {
                 if (strstr(buf, "wfd_")) {
-                    printf("[流程] M3 能力查询\n");
+                    printf("[flow] M3 capability query\n");
                     respond_get_parameter(cseq, buf);
                 } else {
                     respond_ok(cseq); /* keep-alive */
@@ -415,11 +415,11 @@ int main(int argc, char *argv[])
                 if (extract2(buf, "wfd_presentation_URL:", url, sizeof(url), 1) &&
                     strncmp(url, "rtsp://", 7) == 0) {
                     snprintf(presentation_url, sizeof(presentation_url), "%s", url);
-                    printf("[流程] M4 拿到 presentation URL: %s\n", presentation_url);
+                    printf("[flow] M4 presentation URL: %s\n", presentation_url);
                 }
                 respond_ok(cseq);
                 if (strstr(buf, "wfd_trigger_method: SETUP")) {
-                    printf("[流程] M5 收到 SETUP 触发，发送 M6\n\n");
+                    printf("[flow] M5 SETUP trigger received, sending M6\n\n");
                     send_setup();
                 }
             } else {

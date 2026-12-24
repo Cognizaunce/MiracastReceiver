@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">หมุนอัตโนมัติให้พอดีหน้าจอ</string>
     <string name="notification_stop_cast">หยุดแคสต์</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">กำลังรอการเชื่อมต่อแคสต์…</string>
     <string name="device_ip">IP ของอุปกรณ์: %s</string>
     <string name="device_ip_fetching">กำลังตรวจหา…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">กำลังเริ่มบริการ…</string>
     <string name="status_permission_denied">ไม่ได้รับสิทธิ์เข้าถึงตำแหน่ง จึงใช้การแคสต์ไร้สายจาก Windows ไม่ได้</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">ต้องใช้สิทธิ์ \"แสดงทับแอปอื่น\"</string>
     <string name="overlay_permission_message">เมื่อไม่ได้เปิดแอปนี้ไว้ (เช่น หลังเริ่มทำงานอัตโนมัติตอนเปิดเครื่อง หรือหลังกลับไปหน้าหลัก) ระบบจะบล็อกไม่ให้หน้าจอแคสต์แสดงขึ้นมา ทำให้ดูเหมือนว่าแคสต์ไม่ตอบสนอง\n\nโปรดเปิดสิทธิ์นี้ให้แอปในหน้าการตั้งค่าถัดไป</string>
     <string name="overlay_permission_open">ไปที่การตั้งค่า</string>
     <string name="overlay_permission_later">ภายหลัง</string>
     <string name="overlay_settings_missing">อุปกรณ์นี้ไม่มีหน้าการตั้งค่าดังกล่าว โปรดใช้ adb รันคำสั่ง: appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">คำขอแคสต์</string>
     <string name="allow">อนุญาต</string>
     <string name="deny">ปฏิเสธ</string>
     <string name="remember_device">จดจำอุปกรณ์นี้</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">เชื่อมต่อแล้ว</string>
     <string name="playing">กำลังเล่น</string>
     <string name="status_paused">หยุดชั่วคราว</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">ไม่สามารถโหลดรูปภาพได้</string>
     <string name="status_slideshow_paused">หยุดสไลด์โชว์ชั่วคราว</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">เพิ่มเติม</string>
     <string name="menu_stream_info">ข้อมูลวิดีโอ</string>
     <string name="menu_stream_info_hide">ปิดข้อมูลวิดีโอ</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">ต้นฉบับ</string>
     <string name="speed_title">ความเร็วในการเล่น</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">ข้อมูลวิดีโอ</string>
     <string name="info_source_resolution">ความละเอียดต้นฉบับ</string>
     <string name="info_display_resolution">ความละเอียดที่แสดง</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">บิตเรต</string>
     <string name="info_network_speed">ความเร็วเครือข่าย</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">รูปภาพที่แคสต์</string>
     <string name="cd_rotate_screen">หมุนหน้าจอ</string>
     <string name="cd_previous">ก่อนหน้า</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">กรอไปข้างหน้า</string>
     <string name="cd_next">ถัดไป</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">บริการรับการแคสต์</string>
     <string name="notification_channel_description">ทำให้บริการรับการแคสต์ทำงานต่อเนื่อง</string>
     <string name="notification_waiting">กำลังรอการเชื่อมต่อ AirPlay / DLNA / Miracast</string>

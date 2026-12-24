@@ -6,15 +6,15 @@ import android.os.Looper
 import android.util.Log
 
 /**
- * 以 uid 1000(system) 运行的入口：由 vendor 的 system 执行器通过 app_process 启动。
+ * Runs as uid 1000(system), started by the vendor's executor via app_process.
  *
- * 为什么这样做：`WifiP2pManager.setWFDInfo()` 需要 signature 级的
- * `CONFIGURE_WIFI_DISPLAY` 权限。普通应用拿不到，但 `android.uid.system`
- * （uid 1000，本 ROM 的 com.jmgo.systemapi 就在这个 shared uid 下）已被授予该权限
- * （`dumpsys package com.jmgo.systemapi` 可见 granted=true）。因此在 uid 1000 的
- * 进程里调这个 API 就能走框架正常路径，无需 root、无需直接和 supplicant socket 对话。
+ * Why: `WifiP2pManager.setWFDInfo()` needs the signature permission
+ * `CONFIGURE_WIFI_DISPLAY`. Apps cannot get it, but `android.uid.system`
+ * (uid 1000, shared by this ROM's com.jmgo.systemapi) has it
+ * (`dumpsys package com.jmgo.systemapi`: granted=true). So a uid 1000
+ * process can use the framework API without root or the supplicant socket.
  *
- * 启动方式（由 WfdRootHelper 拼好交给 system 执行器）：
+ * Started with (built by WfdRootHelper):
  *   app_process -Djava.class.path=<base.apk> /system/bin \
  *       com.cognizaunce.miracastreceiver.miracast.WfdSystemMain <controlPort>
  */
@@ -53,7 +53,7 @@ object WfdSystemMain {
             val wfdCls = Class.forName("android.net.wifi.p2p.WifiP2pWfdInfo")
             val info = wfdCls.getDeclaredConstructor().newInstance()
             val enabled = !disable
-            // 这台 ROM 用 setEnabled/isEnabled，AOSP 用 setWfdEnabled；两个都容错尝试。
+            // This ROM: setEnabled/isEnabled; AOSP: setWfdEnabled. Try both.
             if (!invokeIfPresent(wfdCls, info, "setEnabled", Boolean::class.javaPrimitiveType, enabled)) {
                 invokeIfPresent(wfdCls, info, "setWfdEnabled", Boolean::class.javaPrimitiveType, enabled)
             }
@@ -65,7 +65,7 @@ object WfdSystemMain {
             invokeIfPresent(wfdCls, info, "setMaxThroughput", Int::class.javaPrimitiveType, 50)
             if (enabled) setUibcBit(wfdCls, info)
 
-            // 有的 ROM 是 setWFDInfo，有的是 setWfdInfo；两个都试。
+            // setWFDInfo or setWfdInfo, depending on the ROM. Try both.
             val signature = arrayOf(
                 WifiP2pManager.Channel::class.java,
                 wfdCls,

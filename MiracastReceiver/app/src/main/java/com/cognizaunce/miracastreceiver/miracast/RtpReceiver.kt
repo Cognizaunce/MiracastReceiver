@@ -10,19 +10,19 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 
 /**
- * Miracast RTP 接收器。
+ * Miracast RTP receiver.
  *
- * 实测确认（对 Windows 11 的 MSMiracastSource）：Miracast 的 RTP 负载类型是 33 = MP2T，
- * 也就是 **H.264 封装在 MPEG-2 传输流里**，而不是裸 H.264 分片。每个 RTP 包 1328 字节 =
- * 12 字节 RTP 头 + 7 × 188 字节 TS 包。
+ * Tested with Windows 11's MSMiracastSource: payload type 33 = MP2T,
+ * i.e. **H.264 in an MPEG-2 TS**, not raw fragments. 1328-byte packet =
+ * 12-byte RTP header + 7 × 188-byte TS packets.
  *
- * 所以这里剥掉 RTP 头后交给 [TsDemuxer] 解复用，解出的 H.264 访问单元由
- * [MiracastVideoRenderer] 直接送进 MediaCodec，音频 PES 交给 [MiracastAudioPlayer] 播放。
+ * Strips the RTP header and passes TS to [TsDemuxer]; H.264 goes to
+ * [MiracastVideoRenderer], audio PES to [MiracastAudioPlayer].
  *
- * 刻意不经过 ExoPlayer：播放器的缓冲策略对第二屏幕这种实时用途会引入 10 秒以上延迟，
- * 而这条路径「收到即解码、解完即送显」，延迟只剩编码 + 传输 + 解码的固有开销。
+ * Bypasses ExoPlayer, whose buffering adds 10+ s of delay;
+ * this leaves only encode + transport + decode time.
  *
- * @param surfaceProvider 送显目标，应用切后台时返回 null
+ * @param surfaceProvider video output, null in the background
  */
 class RtpReceiver(
     private val port: Int,
@@ -41,18 +41,18 @@ class RtpReceiver(
     private val demuxer = TsDemuxer(
         onAccessUnit = renderer::onAccessUnit,
         onDiscontinuity = renderer::onDiscontinuity,
-        // 和视频保持一致：播放页不在前台（没有 Surface）时不出声
+        // Like video: silent when the player is not in front (no Surface)
         onAudioPes = { codec, data, pts -> if (surfaceProvider() != null) audioPlayer.onAudioPes(codec, data, pts) },
         onAudioDiscontinuity = audioPlayer::onDiscontinuity
     )
 
     /**
-     * 接收线程与解码线程之间的缓冲。
+     * Buffer between receive and decode threads.
      *
-     * 不能在接收线程上直接解码：MediaCodec 一旦卡顿就会反压到 UDP 接收，内核缓冲区溢出
-     * 丢包，而丢包必然花屏。这里让接收线程只做「收包 + 入队」，保证它永远跑得飞快。
-     * 有限缓冲吸收短暂的解码停顿。真正溢出后由消费线程按 RTP 序号定位缺口，
-     * 接收线程不能跨线程修改解码器或正在拼装的 PES。
+     * Never decode on the receive thread: a MediaCodec stall overflows the kernel buffer,
+     * and lost packets corrupt the picture. Receive and queue only.
+     * Bounded; absorbs short stalls. On overflow the consumer finds the gap by RTP sequence;
+     * the receive thread must not touch the decoder or partial PES.
      */
     private data class Payload(val sequence: Int, val data: ByteArray, val arrivedMs: Long)
     private val payloadQueue = ArrayBlockingQueue<Payload>(256)
@@ -63,7 +63,7 @@ class RtpReceiver(
     var packetsLost = 0L
         private set
 
-    // 统计量，供视频信息面板做差分（累加即可，UI 侧换算速率）
+    // Totals for the info panel (the UI computes rates)
     @Volatile
     var packetsReceived = 0L
         private set
@@ -75,7 +75,7 @@ class RtpReceiver(
     var onError: ((String) -> Unit)? = null
 
     companion object {
-        /** 当前会话的接收器，供视频信息面板读取统计量。 */
+        /** Current session's receiver, for the info panel. */
         @Volatile
         var active: RtpReceiver? = null
     }
@@ -94,7 +94,7 @@ class RtpReceiver(
         scope.launch {
             try {
                 val receivingSocket = DatagramSocket(port).apply {
-                    // 默认接收缓冲只有几十 KB，2.5Mbps 的流稍有调度延迟就会溢出丢包
+                    // Default buffer is tens of KB; small delays overflow it at 2.5Mbps
                     runCatching { receiveBufferSize = 1024 * 1024 }
                 }
                 socket = receivingSocket
@@ -108,7 +108,7 @@ class RtpReceiver(
 
                 while (isRunning) {
                     try {
-                        packet.length = buffer.size    // receive() 会缩短 length，每次要复位
+                        packet.length = buffer.size    // receive() shrinks length; reset it
                         receivingSocket.receive(packet)
                         if (packet.length <= 0) continue
 
@@ -147,7 +147,7 @@ class RtpReceiver(
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to start RTP Receiver")
-                onError?.invoke("RTP 接收启动失败: ${e.message}")
+                onError?.invoke("RTP receiver failed to start: ${e.message}")
                 isRunning = false
                 scope.cancel()
             } finally {
@@ -156,7 +156,7 @@ class RtpReceiver(
         }
     }
 
-    /** 解码线程：从队列取 TS 负载做解复用，解出的访问单元由 renderer 送进 MediaCodec。 */
+    /** Decode thread: demux queued TS; the renderer feeds MediaCodec. */
     private fun runDecoder() {
         val reorder = RtpReorderBuffer(
             onPayload = { demuxer.feed(it, 0, it.size) },
@@ -189,8 +189,8 @@ class RtpReceiver(
     }
 
     /**
-     * 计算 RTP 头长度：固定 12 字节 + CSRC 列表 + 可选扩展头。
-     * @return 负载起始偏移；包不合法时返回 -1
+     * RTP header length: 12 bytes + CSRC list + optional extension.
+     * @return payload offset, -1 if invalid
      */
     private fun rtpHeaderLength(data: ByteArray, length: Int): Int {
         if (length < 12) return -1

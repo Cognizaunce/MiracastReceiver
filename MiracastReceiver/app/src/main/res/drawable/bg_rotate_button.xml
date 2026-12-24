@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 浮动旋转按钮背景：遥控器焦点落在按钮上时加亮色描边，方便在电视上看出选中状态 -->
+<!-- Rotate button background: bright outline when focused, visible on TVs -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="oval">

@@ -47,15 +47,15 @@ class VideoDecoder(private val outputSurface: Surface) {
         private set
 
     /**
-     * 专用的输出线程。
+     * Dedicated output thread.
      *
-     * 原先只在 [decodeNalUnit] 里排空输出队列，意味着第 N 帧解码完成后要**等第 N+1 帧到达**
-     * 才会被送显 —— 系统性地多出整整一个帧间隔（60fps 下 16ms）。屏幕镜像是实时链路，
-     * 这部分延迟纯属浪费，所以改成独立线程阻塞等待，解码器一吐帧就立刻送显。
+     * Output was drained only in [decodeNalUnit], so frame N showed **when frame N+1 arrived**:
+     * always one frame late (16ms at 60fps). Pure waste for live mirroring,
+     * so a separate thread blocks for output and shows it at once.
      *
-     * MediaCodec 同步模式下「输入在一条线程、输出在另一条线程」是官方支持的用法。
-     * 但 [release] 必须先停掉本线程并等它退出，再释放 codec —— 一边 dequeue 一边 release
-     * 会直接把进程搞崩（native 层的互斥量被销毁）。
+     * Input and output on separate threads is supported in synchronous mode.
+     * But [release] must stop this thread before releasing the codec;
+     * release during dequeue crashes the process (native mutex destroyed).
      */
     private var outputThread: Thread? = null
 
@@ -150,7 +150,7 @@ class VideoDecoder(private val outputSurface: Surface) {
                 setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
                 setInteger("vendor.low-latency.enable", 1)
             }
-            setInteger(MediaFormat.KEY_PRIORITY, 0)            // 0 = 实时任务
+            setInteger(MediaFormat.KEY_PRIORITY, 0)            // 0 = realtime
         }
 
         // Use the same HEVC decoder whose 4K capability was advertised to the sender.
@@ -193,7 +193,7 @@ class VideoDecoder(private val outputSurface: Surface) {
         Logger.i("$mimeType decoder initialized successfully")
     }
 
-    /** 启动输出线程：阻塞等待解码完成的帧并立即送显。 */
+    /** Output thread: wait for decoded frames, show at once. */
     private fun startOutputThread() {
         outputRunning = true
         outputThread = Thread({
@@ -201,7 +201,7 @@ class VideoDecoder(private val outputSurface: Surface) {
             while (outputRunning) {
                 val codec = mediaCodec ?: break
                 try {
-                    // 阻塞等待而不是轮询：解码器一有输出就立刻返回，延迟最低
+                    // Block, not poll: lowest latency
                     val index = codec.dequeueOutputBuffer(bufferInfo, OUTPUT_BUFFER_TIMEOUT_US)
                     when {
                         index >= 0 -> {
@@ -210,7 +210,7 @@ class VideoDecoder(private val outputSurface: Surface) {
                         }
                         index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED ->
                             publishOutputSize(codec.outputFormat)
-                        // INFO_TRY_AGAIN_LATER：超时无输出，继续等
+                        // INFO_TRY_AGAIN_LATER: timed out, keep waiting
                     }
                 } catch (e: IllegalStateException) {
                     if (outputRunning) {
@@ -225,7 +225,7 @@ class VideoDecoder(private val outputSurface: Surface) {
             }
             Logger.d("VideoDecoder output thread exited")
         }, "VideoDecoderOutput").apply {
-            priority = Thread.MAX_PRIORITY      // 送显是延迟敏感路径
+            priority = Thread.MAX_PRIORITY      // Latency-sensitive
             start()
         }
     }
@@ -261,8 +261,8 @@ class VideoDecoder(private val outputSurface: Surface) {
         }
 
         try {
-            // 输出队列的排空交给专用输出线程（见 startOutputThread），这里只管喂输入。
-            // 原先在这里排空会导致每帧要等下一帧到达才送显，白白多一个帧间隔的延迟。
+            // The output thread drains output (see startOutputThread); this only feeds input.
+            // Draining here added a full frame of latency.
 
             // Wait for an input buffer. Longer than before: on a modest SoC the decoder can
             // briefly fall behind, and waiting beats dropping (which corrupts the stream).
@@ -300,12 +300,12 @@ class VideoDecoder(private val outputSurface: Surface) {
     }
 
     /*
-     * 送显策略（原 releaseOutputBuffers 的注释，逻辑已移入输出线程）：
-     * releaseOutputBuffer(index, true) 立即渲染。
-     * 默认路径不做定时送显来对齐音画 ——
-     * 这个 Surface 的 BufferQueue 只有约 3 帧，任何等待都会迅速反压到解码器，
-     * 导致上游队列积压、延迟飙升并丢帧（丢帧即花屏）。
-     * 音画对齐靠 AudioStreamServer 保持音频路径低延迟来实现。
+     * Render policy (from releaseOutputBuffers, now in the output thread):
+     * releaseOutputBuffer(index, true) renders at once.
+     * No timed rendering for A/V sync:
+     * the BufferQueue holds ~3 frames, so waiting backs up the decoder,
+     * raises latency and drops frames (corruption).
+     * Sync relies on AudioStreamServer's low latency.
      */
 
     /** Reads the decoder's true display size (honouring the crop rectangle) for StreamingScreen. */
@@ -334,10 +334,10 @@ class VideoDecoder(private val outputSurface: Surface) {
      * After release(), call initialize() again before using the decoder.
      */
     /**
-     * 不重建解码器、直接把输出切到另一块 Surface（API 23+ 的 setOutputSurface）。
-     * 手动旋转画面时 SurfaceView ↔ TextureView 来回切靠它：重建解码器要等下一个 IDR，
-     * 静止画面下 iPhone 可能好几秒都不发关键帧，期间会一直黑屏。
-     * 返回 false 表示不支持或切换失败，调用方应退回重建解码器。
+     * Switch output Surface without rebuilding (setOutputSurface, API 23+).
+     * Used for SurfaceView ↔ TextureView on manual rotation: a rebuild waits for the next IDR,
+     * which a static iPhone screen may not send for seconds (black screen).
+     * False if unsupported or failed; caller should rebuild.
      */
     fun switchOutputSurface(surface: Surface): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
@@ -354,9 +354,9 @@ class VideoDecoder(private val outputSurface: Surface) {
     fun release() {
         Logger.d("Releasing VideoDecoder")
 
-        // 必须先停掉输出线程并等它真正退出，再释放 codec。
-        // 一边 dequeueOutputBuffer 一边 release 会在 native 层销毁仍在使用的互斥量，
-        // 直接 SIGABRT 崩掉整个进程（AudioStreamServer 里踩过同类问题）。
+        // Stop the output thread and wait before releasing the codec.
+        // Release during dequeueOutputBuffer destroys a native mutex in use:
+        // SIGABRT, whole process (seen in AudioStreamServer too).
         outputRunning = false
         outputThread?.let { thread ->
             runCatching { thread.join(500) }
@@ -382,8 +382,8 @@ class VideoDecoder(private val outputSurface: Surface) {
         // How long to wait for an input buffer before dropping (microseconds).
         // 100ms — generous enough that the decoder rarely has to drop a NAL unit (which would
         // corrupt the stream), while still bounding stall if the codec is truly wedged.
-        // 输出线程每次阻塞等待的上限（微秒）。20ms 比一帧还短，解码器有输出会立刻返回；
-        // 超时只是为了让线程有机会检查退出标志，不影响送显延迟。
+        // Max wait per loop (µs). 20ms, under a frame; returns as soon as there is output.
+        // The timeout only lets the thread check its exit flag.
         private const val OUTPUT_BUFFER_TIMEOUT_US = 20_000L
 
         private const val INPUT_BUFFER_TIMEOUT_US = 100_000L
@@ -413,22 +413,22 @@ class VideoDecoder(private val outputSurface: Surface) {
             try {
                 if (sps.size < 4) return null
 
-                // 所有调用方传进来的 SPS 都带 Annex B 起始码（MirrorStreamServer 传 sc+sps，
-                // MiracastVideoRenderer 从码流里抓的也带），必须先跳过起始码再跳过 NAL 头字节。
+                // Every SPS has an Annex B start code (MirrorStreamServer passes sc+sps,
+                // MiracastVideoRenderer takes it from the stream): skip it, then the NAL header.
                 //
-                // 原先固定 startOffset=1，等于只跳过了起始码的第一个 0x00，之后按位读到的
-                // 全是错位数据 —— 上面那句「某些发送端的 SPS 会被误读」其实对所有发送端都成立。
-                // Miracast 实测把 1920x1080 解成 190x140，而这个值恰好通过了合法性检查，
-                // 于是解码器就按 190x140 去配置解码 1080p 的流。
+                // startOffset was fixed at 1, skipping only the first 0x00 and misaligning every bit after,
+                // so the "misread SPS" above hit all senders, not some.
+                // Miracast 1920x1080 parsed as 190x140, which passed the sanity check
+                // and misconfigured the decoder.
                 val nalStart = when {
                     sps.size >= 4 && sps[0].toInt() == 0 && sps[1].toInt() == 0 &&
                         sps[2].toInt() == 0 && sps[3].toInt() == 1 -> 4
                     sps[0].toInt() == 0 && sps[1].toInt() == 0 && sps[2].toInt() == 1 -> 3
-                    else -> 0     // 没有起始码，首字节就是 NAL 头
+                    else -> 0     // No start code: first byte is the NAL header
                 }
                 if (nalStart + 1 >= sps.size) return null
 
-                val reader = SpsBitReader(sps, startOffset = nalStart + 1)  // 跳过 NAL 头字节（0x67）
+                val reader = SpsBitReader(sps, startOffset = nalStart + 1)  // Skip the NAL header byte (0x67)
 
                 val profileIdc = reader.readBits(8)
                 reader.readBits(8)   // constraint flags + 2 reserved zeros

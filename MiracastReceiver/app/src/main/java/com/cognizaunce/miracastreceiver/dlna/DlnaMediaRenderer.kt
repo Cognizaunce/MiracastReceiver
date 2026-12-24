@@ -11,7 +11,7 @@ internal fun isImageUri(uri: String): Boolean {
 }
 
 /**
- * DLNA 媒体渲染器状态管理
+ * DLNA media renderer state
  */
 class DlnaMediaRenderer {
 
@@ -201,9 +201,9 @@ class DlnaMediaRenderer {
 
     private fun parsePlaylist(currentUri: String, metadata: String): List<String> {
         val uris = mutableListOf<String>()
-        // 如果有播放列表元数据，尝试解析
+        // Parse playlist metadata if present
         if (metadata.contains("<container") || metadata.contains("playlist", ignoreCase = true)) {
-            // 简单解析 DIDL-Lite 中的多个 item
+            // Simple parse of multiple DIDL-Lite items
             val itemPattern = Pattern.compile("<item[^>]*>.*?<res[^>]*>([^<]+)</res>.*?</item>", Pattern.DOTALL)
             val matcher = itemPattern.matcher(metadata)
             while (matcher.find()) {
@@ -212,13 +212,13 @@ class DlnaMediaRenderer {
                 }
             }
         }
-        // 如果没有找到播放列表，至少包含当前 URI
+        // No playlist: include at least the current URI
         return if (uris.isEmpty()) listOf(currentUri) else uris
     }
 }
 
 /**
- * SOAP 请求解析工具
+ * SOAP request parsing helper
  */
 object SoapParser {
     fun extractAction(soapAction: String?): String {
@@ -230,15 +230,15 @@ object SoapParser {
     }
 
     fun extractTagValue(xml: String, tagName: String): String {
-        // 尝试多种模式匹配，提高兼容性
+        // Try several patterns
         val patterns = listOf(
-            // 标准格式：<tagName>value</tagName>
+            // Standard: <tagName>value</tagName>
             Pattern.compile("<$tagName>(.*?)</$tagName>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE),
-            // 命名空间格式：<prefix:tagName>value</prefix:tagName>
+            // Namespaced: <prefix:tagName>value</prefix:tagName>
             Pattern.compile("<[^:>]+:$tagName>(.*?)</[^:>]+:$tagName>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE),
-            // CDATA 格式：<tagName><![CDATA[value]]></tagName>
+            // CDATA: <tagName><![CDATA[value]]></tagName>
             Pattern.compile("<$tagName><!\\[CDATA\\[(.*?)\\]\\]></$tagName>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE),
-            // 属性格式（有些客户端把值放在属性里）
+            // Attribute (used by some clients)
             Pattern.compile("<$tagName[^>]*>\\s*<!\\[CDATA\\[(.*?)\\]\\]>\\s*</$tagName>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE)
         )
 
@@ -252,7 +252,7 @@ object SoapParser {
             }
         }
 
-        // 如果都没匹配到，尝试直接搜索标签名（不区分大小写）
+        // Last resort: search the tag name (case-insensitive)
         val fallbackPattern = Pattern.compile("<[^>]*${tagName}[^>]*>(.*?)</[^>]*>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE)
         val fallbackMatcher = fallbackPattern.matcher(xml)
         if (fallbackMatcher.find()) {

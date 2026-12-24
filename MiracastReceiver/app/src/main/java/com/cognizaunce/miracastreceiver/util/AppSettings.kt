@@ -3,10 +3,10 @@ package com.cognizaunce.miracastreceiver.util
 import android.content.Context
 
 /**
- * 应用设置（用户可在主界面里改的开关）。
+ * App settings (main screen switches).
  *
- * 单独放在 SharedPreferences 里，和 AirPlay 配对信息、设备 UUID 那几个
- * 内部用的 prefs 文件分开，避免清配对时误删用户设置。
+ * Separate from internal prefs (AirPlay pairing, device UUID),
+ * so clearing pairings keeps user settings.
  */
 object AppSettings {
     const val KEY_RECEIVER_NAME = "receiver_name"
@@ -69,10 +69,10 @@ object AppSettings {
     private const val KEY_RETURN_TO_APP_AFTER_CAST = "return_to_app_after_cast"
 
     /**
-     * 是否开机自动启动接收服务。
+     * Start the receiver on boot.
      *
-     * 默认开启：这个应用装在电视上就是当常驻投屏接收器用的，
-     * 每次重启电视都要手动打开一次不符合使用场景。
+     * On by default: a TV receiver should always be available,
+     * without opening the app after each restart.
      */
     fun isAutoStartOnBoot(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_START_ON_BOOT, true)
@@ -81,7 +81,7 @@ object AppSettings {
         prefs(context).edit().putBoolean(KEY_AUTO_START_ON_BOOT, enabled).apply()
     }
 
-    /** 界面语言的 BCP 47 标签，空串表示跟随系统。由 [AppLanguage] 读写。 */
+    /** UI language as a BCP 47 tag, empty = system. Used by [AppLanguage]. */
     fun getLanguageTag(context: Context): String =
         prefs(context).getString(KEY_LANGUAGE, "") ?: ""
 
@@ -90,10 +90,10 @@ object AppSettings {
     }
 
     /**
-     * 投屏结束（遥控器返回键 / 手机端停止）后，是否留在本应用的设置页。
+     * Stay on the settings page after a cast (remote Back / stopped from the phone).
      *
-     * 默认关闭：退出投屏就回到电视桌面，这是多数人投完屏想继续看电视的路径。
-     * 打开后停在设置页，适合需要接着调设置（自启、语言）或确认接收状态的人。
+     * Off by default: most people want the TV home screen.
+     * On: handy for changing settings or checking status.
      */
     fun isReturnToAppAfterCast(context: Context): Boolean =
         prefs(context).getBoolean(KEY_RETURN_TO_APP_AFTER_CAST, false)

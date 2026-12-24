@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">Автоповорот под экран</string>
     <string name="notification_stop_cast">Остановить трансляцию</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">Ожидание подключения трансляции…</string>
     <string name="device_ip">IP устройства: %s</string>
     <string name="device_ip_fetching">Определение…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">Запуск службы…</string>
     <string name="status_permission_denied">Разрешение на доступ к местоположению не предоставлено, беспроводная трансляция с Windows недоступна</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">Требуется разрешение «Поверх других приложений»</string>
     <string name="overlay_permission_message">Когда приложение не открыто (например, после автозапуска при включении или возврата на главный экран), система не даёт экрану трансляции появиться, и кажется, что трансляция не работает.\n\nВключите это разрешение для приложения на следующей странице настроек.</string>
     <string name="overlay_permission_open">Открыть настройки</string>
     <string name="overlay_permission_later">Позже</string>
     <string name="overlay_settings_missing">На этом устройстве нет такой страницы настроек. Выполните через adb: appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">Запрос на трансляцию</string>
     <string name="allow">Разрешить</string>
     <string name="deny">Отклонить</string>
     <string name="remember_device">Запомнить это устройство</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">Подключено</string>
     <string name="playing">Воспроизведение</string>
     <string name="status_paused">Пауза</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">Не удалось загрузить изображение</string>
     <string name="status_slideshow_paused">Слайд-шоу приостановлено</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">Ещё</string>
     <string name="menu_stream_info">Сведения о видео</string>
     <string name="menu_stream_info_hide">Скрыть сведения о видео</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">Оригинал</string>
     <string name="speed_title">Скорость воспроизведения</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">Сведения о видео</string>
     <string name="info_source_resolution">Исходное разрешение</string>
     <string name="info_display_resolution">Разрешение показа</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">Битрейт</string>
     <string name="info_network_speed">Скорость сети</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">Транслируемое изображение</string>
     <string name="cd_rotate_screen">Повернуть экран</string>
     <string name="cd_previous">Предыдущий</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">Перемотка вперёд</string>
     <string name="cd_next">Следующий</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">Служба приёма трансляций</string>
     <string name="notification_channel_description">Поддерживает работу службы приёма трансляций</string>
     <string name="notification_waiting">Ожидание подключений AirPlay / DLNA / Miracast</string>

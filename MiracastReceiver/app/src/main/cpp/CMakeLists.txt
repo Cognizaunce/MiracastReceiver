@@ -35,11 +35,11 @@ target_compile_options(alac PRIVATE -w)
 find_library(log-lib log)
 target_link_libraries(alac ${log-lib})
 
-# wpa_supplicant 控制接口客户端，用于注入 Wi-Fi Display Sink 的 WFD IE
-# （应用层 setWFDInfo 需要 signature 级权限，必定失败，只能靠 root 走这条路）。
+# wpa_supplicant control client, injects the WFD IE for a Wi-Fi Display sink
+# (setWFDInfo needs a signature permission, so root is the only way).
 #
-# 这是可执行文件而非库，但刻意命名成 libwfdctl.so —— 只有这个命名才会被 AGP
-# 打进 APK 的 jniLibs，解压到 nativeLibraryDir 并带上可执行权限，从而能用 su 拉起。
+# An executable, not a library: the libwfdctl.so name makes AGP package it in jniLibs
+# and extract it to nativeLibraryDir with execute permission, so su can run it.
 add_executable(wfdctl wfdctl.c)
 set_target_properties(wfdctl PROPERTIES
     PREFIX "lib"

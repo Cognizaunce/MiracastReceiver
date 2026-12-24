@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">Rotation automatique adaptée à l\'écran</string>
     <string name="notification_stop_cast">Arrêter la diffusion</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">En attente d\'une connexion de diffusion…</string>
     <string name="device_ip">IP de l\'appareil : %s</string>
     <string name="device_ip_fetching">Détection…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">Démarrage du service…</string>
     <string name="status_permission_denied">Autorisation de localisation refusée, la diffusion sans fil depuis Windows est indisponible</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">Autorisation « Superposition sur d\'autres applis » requise</string>
     <string name="overlay_permission_message">Lorsque l\'application n\'est pas ouverte (par exemple après un démarrage automatique ou un retour à l\'écran d\'accueil), le système empêche l\'écran de diffusion de s\'afficher et la diffusion semble ne pas réagir.\n\nActivez cette autorisation pour l\'application sur la page de paramètres suivante.</string>
     <string name="overlay_permission_open">Ouvrir les paramètres</string>
     <string name="overlay_permission_later">Plus tard</string>
     <string name="overlay_settings_missing">Cet appareil n\'a pas cette page de paramètres. Exécutez via adb : appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">Demande de diffusion</string>
     <string name="allow">Autoriser</string>
     <string name="deny">Refuser</string>
     <string name="remember_device">Mémoriser cet appareil</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">Connecté</string>
     <string name="playing">Lecture en cours</string>
     <string name="status_paused">En pause</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">Impossible de charger l\'image</string>
     <string name="status_slideshow_paused">Diaporama en pause</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">Plus</string>
     <string name="menu_stream_info">Infos vidéo</string>
     <string name="menu_stream_info_hide">Masquer les infos vidéo</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">Originale</string>
     <string name="speed_title">Vitesse de lecture</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">Infos vidéo</string>
     <string name="info_source_resolution">Résolution source</string>
     <string name="info_display_resolution">Résolution affichée</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">Débit</string>
     <string name="info_network_speed">Vitesse réseau</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">Image diffusée</string>
     <string name="cd_rotate_screen">Faire pivoter l\'écran</string>
     <string name="cd_previous">Précédent</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">Avance rapide</string>
     <string name="cd_next">Suivant</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">Service de réception de diffusion</string>
     <string name="notification_channel_description">Maintient le service de réception de diffusion actif</string>
     <string name="notification_waiting">En attente de connexions AirPlay / DLNA / Miracast</string>

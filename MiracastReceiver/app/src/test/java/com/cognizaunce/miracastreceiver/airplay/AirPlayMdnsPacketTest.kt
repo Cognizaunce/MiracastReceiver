@@ -7,9 +7,9 @@ import java.io.DataOutputStream
 
 class AirPlayMdnsPacketTest {
     private val records = AirPlayMdnsPacket(listOf(
-        AirPlayMdnsPacket.Service("客厅.TV (2)", "_airplay._tcp", 7000,
+        AirPlayMdnsPacket.Service("거실.TV (2)", "_airplay._tcp", 7000,
             mapOf("features" to "0x123".toByteArray())),
-        AirPlayMdnsPacket.Service("AABBCCDDEEFF@客厅.TV", "_raop._tcp.", 7000,
+        AirPlayMdnsPacket.Service("AABBCCDDEEFF@거실.TV", "_raop._tcp.", 7000,
             mapOf("cn" to "0,1,2,3".toByteArray()))), "10.0.0.10", "aabbccddeeff")
 
     @Test fun multicastAndQuQueriesUseCorrectDestinations() {
@@ -54,7 +54,7 @@ class AirPlayMdnsPacketTest {
                 assertEquals(7000, word(data, 4))
                 val labelSize = reply[ownerStart].toInt() and 255
                 val label = reply.copyOfRange(ownerStart + 1, ownerStart + 1 + labelSize).toString(Charsets.UTF_8)
-                assertTrue(label.contains("客厅.TV"))
+                assertTrue(label.contains("거실.TV"))
             }
             if (type == 1) assertArrayEquals(byteArrayOf(10, 0, 0, 10), data)
             if (type == 16) assertTrue(data.toString(Charsets.UTF_8).contains(if (types.count { it == 16 } == 1) "features=0x123" else "cn=0,1,2,3"))
@@ -86,8 +86,8 @@ class AirPlayMdnsPacketTest {
 
     @Test fun onlyOtherSrvTargetsAreRecognizedAsSystemAdvertisements() {
         val system = AirPlayMdnsPacket(listOf(
-            AirPlayMdnsPacket.Service("客厅.TV (2)", "_airplay._tcp", 7000, emptyMap()),
-            AirPlayMdnsPacket.Service("AABBCCDDEEFF@客厅.TV", "_raop._tcp.", 7000, emptyMap())),
+            AirPlayMdnsPacket.Service("거실.TV (2)", "_airplay._tcp", 7000, emptyMap()),
+            AirPlayMdnsPacket.Service("AABBCCDDEEFF@거실.TV", "_raop._tcp.", 7000, emptyMap())),
             "10.0.0.10", "android-system")
         assertEquals(setOf("_airplay._tcp", "_raop._tcp."), records.systemServices(system.response()))
         assertTrue(records.systemServices(records.response()).isEmpty())

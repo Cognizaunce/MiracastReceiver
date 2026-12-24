@@ -21,7 +21,7 @@ class TsDemuxerTest {
 
     private val cc = IntArray(0x2000)
 
-    /** 构造一个 188 字节 TS 包，负载不足时用自适应字段填充。 */
+    /** Builds a 188-byte TS packet, padding short payloads with an adaptation field. */
     private fun tsPacket(pid: Int, pusi: Boolean, payload: ByteArray): ByteArray {
         require(payload.size <= 184)
         val pkt = ByteArray(188) { 0xFF.toByte() }
@@ -51,7 +51,7 @@ class TsDemuxerTest {
             (0xB0 or (sectionLength shr 8)).toByte(), sectionLength.toByte(),
             0x00, 0x01, 0xC1.toByte(), 0x00, 0x00
         )
-        return out + body + byteArrayOf(0, 0, 0, 0)      // CRC 不校验
+        return out + body + byteArrayOf(0, 0, 0, 0)      // the CRC is not checked
     }
 
     private fun pat() = tsPacket(0, true, section(0x00, byteArrayOf(0x00, 0x01, 0xF0.toByte(), 0x00)))
@@ -61,7 +61,7 @@ class TsDemuxerTest {
             0x02, byteArrayOf(
                 0xF0.toByte(), 0x11, 0xF0.toByte(), 0x00,          // PCR PID, program_info_length=0
                 0x1B, 0xF0.toByte(), 0x11, 0xF0.toByte(), 0x00,    // H.264 @ 0x1011
-                audioType.toByte(), 0xF1.toByte(), 0x00, 0xF0.toByte(), 0x00  // 音频 @ 0x1100
+                audioType.toByte(), 0xF1.toByte(), 0x00, 0xF0.toByte(), 0x00  // audio @ 0x1100
             )
         )
     )
@@ -115,7 +115,7 @@ class TsDemuxerTest {
     fun audioContinuityGapDropsPartialPes() {
         val audio = pes(0xC0, ByteArray(300), withLength = true)
         feed(pat(), pmt(0x0F), tsPacket(0x1100, true, audio.copyOfRange(0, 184)))
-        cc[0x1100] = (cc[0x1100] + 1) and 0x0F                            // 模拟丢一个包
+        cc[0x1100] = (cc[0x1100] + 1) and 0x0F                            // simulate one lost packet
         feed(tsPacket(0x1100, false, audio.copyOfRange(184, audio.size)))
 
         assertEquals(1, audioGaps)

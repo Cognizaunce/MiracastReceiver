@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// 要打包的 ABI：-PbuildArm64 / -PbuildArm32 只出单一架构，默认两种都出（含 universal）
+// ABIs: -PbuildArm64 / -PbuildArm32 for one, default both (plus universal)
 val targetAbis = when {
     project.hasProperty("buildArm64") -> listOf("arm64-v8a")
     project.hasProperty("buildArm32") -> listOf("armeabi-v7a")
@@ -33,8 +33,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // universal 包需要 ndk.abiFilters 排除 x86/x86_64；
-        // 单 ABI 构建时 AGP 不允许它与 splits.abi 同时存在，所以只在出 universal 包时设置
+        // Only the app's own languages; drops other library translations
+        resourceConfigurations += listOf("en", "es", "fr", "hi", "ja", "ko", "ru", "th")
+
+        // universal needs ndk.abiFilters to exclude x86/x86_64;
+        // AGP forbids it with splits.abi in single-ABI builds
         if (buildUniversalApk) {
             ndk {
                 abiFilters += targetAbis
@@ -70,12 +73,12 @@ android {
 
     packaging {
         jniLibs {
-            // root 需要从 nativeLibraryDir 执行 libwfdctl.so，安装时必须将它解压到磁盘。
+            // Extract at install: root runs libwfdctl.so from nativeLibraryDir
             useLegacyPackaging = true
         }
     }
 
-    // 应用内可切换界面语言，AAB 不能按语言拆包，否则切到设备没下载的语言会缺资源
+    // Language is switchable in-app; splitting the AAB by language would lose strings
     bundle {
         language {
             enableSplit = false

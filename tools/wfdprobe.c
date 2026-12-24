@@ -1,19 +1,19 @@
 /*
- * wfdprobe —— wpa_supplicant 控制接口探针（一次性诊断工具，不属于 App）
+ * wfdprobe — wpa_supplicant control probe (one-off diagnostic, not part of the app)
  *
- * 用途：验证这台手机的 wpa_supplicant 能否被设置成 Wi-Fi Display Sink，
- * 也就是 Windows「连接到无线显示器」发现设备所依赖的 WFD IE 广播。
- * ROM 没有随包提供 wpa_cli，所以这里直接和控制 socket 对话。
+ * Checks whether this phone's wpa_supplicant can act as a Wi-Fi Display sink,
+ * i.e. broadcast the WFD IE Windows looks for.
+ * The ROM has no wpa_cli, so use the control socket directly.
  *
- * 协议：控制接口是 UNIX datagram socket，发纯文本命令、收纯文本回复。
- * 客户端自己的 socket 必须建在 wpa_supplicant 能写回的位置，所以放在
- * 它自己的 socket 目录下（继承 wifi_data_file 的 SELinux 标签），
- * 并 chown 给 wifi 用户。
+ * Protocol: UNIX datagram socket, plain text both ways.
+ * The client socket must be writable by wpa_supplicant, so it goes in
+ * its socket directory (inherits the wifi_data_file label)
+ * and is chowned to wifi.
  *
- * 编译（NDK）：
+ * Build (NDK):
  *   aarch64-linux-android21-clang wfdprobe.c -o wfdprobe
- * 用法（需 root）：
- *   ./wfdprobe <ctrl_socket> [命令...]
+ * Usage (needs root):
+ *   ./wfdprobe <ctrl_socket> [command...]
  *   ./wfdprobe /data/misc/wifi/sockets/p2p0 PING "SET wifi_display 1"
  */
 #include <errno.h>
@@ -38,11 +38,11 @@ static int ctrl_open(const char *server_path)
 
     ctrl_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (ctrl_fd < 0) {
-        fprintf(stderr, "socket() 失败: %s\n", strerror(errno));
+        fprintf(stderr, "socket() failed: %s\n", strerror(errno));
         return -1;
     }
 
-    /* 客户端 socket 与服务端放在同一目录，才能拿到 wpa_supplicant 可写的 SELinux 标签 */
+    /* Same directory as the server, for a label wpa_supplicant can write to */
     snprintf(dir, sizeof(dir), "%s", server_path);
     dir_end = strrchr(dir, '/');
     if (dir_end)
@@ -54,20 +54,20 @@ static int ctrl_open(const char *server_path)
     snprintf(local.sun_path, sizeof(local.sun_path), "%s", local_path);
     unlink(local_path);
     if (bind(ctrl_fd, (struct sockaddr *) &local, sizeof(local)) < 0) {
-        fprintf(stderr, "bind(%s) 失败: %s\n", local_path, strerror(errno));
+        fprintf(stderr, "bind(%s) failed: %s\n", local_path, strerror(errno));
         return -1;
     }
-    /* wpa_supplicant 以 wifi 用户运行，回包要能写进来 */
+    /* wpa_supplicant runs as wifi and must be able to reply */
     if (chown(local_path, WIFI_UID, WIFI_UID) < 0)
-        fprintf(stderr, "警告: chown 失败: %s\n", strerror(errno));
+        fprintf(stderr, "Warning: chown failed: %s\n", strerror(errno));
     if (chmod(local_path, 0770) < 0)
-        fprintf(stderr, "警告: chmod 失败: %s\n", strerror(errno));
+        fprintf(stderr, "Warning: chmod failed: %s\n", strerror(errno));
 
     memset(&dest, 0, sizeof(dest));
     dest.sun_family = AF_UNIX;
     snprintf(dest.sun_path, sizeof(dest.sun_path), "%s", server_path);
     if (connect(ctrl_fd, (struct sockaddr *) &dest, sizeof(dest)) < 0) {
-        fprintf(stderr, "connect(%s) 失败: %s\n", server_path, strerror(errno));
+        fprintf(stderr, "connect(%s) failed: %s\n", server_path, strerror(errno));
         return -1;
     }
     return 0;
@@ -89,7 +89,7 @@ static int ctrl_request(const char *cmd)
 
     printf("→ %s\n", cmd);
     if (send(ctrl_fd, cmd, strlen(cmd), 0) < 0) {
-        fprintf(stderr, "← send 失败: %s\n\n", strerror(errno));
+        fprintf(stderr, "← send failed: %s\n\n", strerror(errno));
         return -1;
     }
 
@@ -99,7 +99,7 @@ static int ctrl_request(const char *cmd)
 
     n = recv(ctrl_fd, reply, sizeof(reply) - 1, 0);
     if (n < 0) {
-        fprintf(stderr, "← recv 失败: %s\n\n", strerror(errno));
+        fprintf(stderr, "← recv failed: %s\n\n", strerror(errno));
         return -1;
     }
     reply[n] = '\0';
@@ -114,7 +114,7 @@ int main(int argc, char *argv[])
     int i, rc = 0;
 
     if (argc < 3) {
-        fprintf(stderr, "用法: %s <ctrl_socket> <命令> [命令...]\n", argv[0]);
+        fprintf(stderr, "Usage: %s <ctrl_socket> <command> [command...]\n", argv[0]);
         return 2;
     }
 
@@ -122,7 +122,7 @@ int main(int argc, char *argv[])
         ctrl_close();
         return 1;
     }
-    printf("已连接: %s (本地 %s)\n\n", argv[1], local_path);
+    printf("Connected: %s (local %s)\n\n", argv[1], local_path);
 
     for (i = 2; i < argc; i++) {
         if (ctrl_request(argv[i]) < 0)

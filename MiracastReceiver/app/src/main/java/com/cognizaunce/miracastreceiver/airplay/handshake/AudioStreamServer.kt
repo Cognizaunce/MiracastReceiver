@@ -388,8 +388,8 @@ class AudioStreamServer(
         val bytesPerSec = sampleRate * channels * 2
         Logger.i("AudioTrack: minBuf=${minBuf}B (~${minBuf * 1000 / bytesPerSec}ms), " +
             "buffer=${minBuf * 2}B (~${minBuf * 2 * 1000 / bytesPerSec}ms latency)")
-        // AudioTrack.Builder 是 API 23 起才有的，minSdk 是 21 —— Android 5.x 上会
-        // NoSuchMethodError，只能回退到已废弃的老式构造函数。缓冲区策略两条路径保持一致。
+        // AudioTrack.Builder is API 23+, minSdk is 21: NoSuchMethodError on Android 5.x,
+        // so use the deprecated constructor. Same buffer policy either way.
         audioTrack = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -425,8 +425,8 @@ class AudioStreamServer(
     }
 
     /**
-     * 阻塞写入 PCM。带 WRITE_BLOCKING 标志的 write 重载是 API 23 起才有的；
-     * 低版本上老式 write 本身就是阻塞语义，行为一致。
+     * Blocking PCM write. WRITE_BLOCKING overload is API 23+;
+     * the legacy write blocks anyway.
      */
     private fun writePcmBlocking(pcm: ByteArray) {
         val track = audioTrack ?: return

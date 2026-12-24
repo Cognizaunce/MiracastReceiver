@@ -14,8 +14,8 @@ import java.net.MulticastSocket
 import java.net.NetworkInterface
 
 /**
- * SSDP (Simple Service Discovery Protocol) 服务器
- * 用于 DLNA/UPnP 设备发现
+ * SSDP (Simple Service Discovery Protocol) server
+ * Used for DLNA/UPnP device discovery
  */
 class SsdpServer(
     private val context: Context,
@@ -54,7 +54,7 @@ class SsdpServer(
                 multicastSocket = MulticastSocket(SSDP_PORT).apply {
                     reuseAddress = true
 
-                    // 加入多播组
+                    // Join the multicast group
                     val group = InetAddress.getByName(SSDP_ADDRESS)
                     joinGroup(InetSocketAddress(group, SSDP_PORT), null)
                 }
@@ -76,7 +76,7 @@ class SsdpServer(
             }
         }
 
-        // 启动定期广播
+        // Start periodic announcements
         startPeriodicNotify()
     }
 
@@ -138,7 +138,7 @@ class SsdpServer(
             append("ST: $searchTarget\r\n")
             append("USN: uuid:$deviceUuid")
 
-            // 根据 ST 添加不同的 USN
+            // Add the USN that matches the ST
             when {
                 searchTarget == "upnp:rootdevice" -> append("::upnp:rootdevice")
                 searchTarget.contains("device:") -> append("::$searchTarget")
@@ -163,10 +163,10 @@ class SsdpServer(
     private fun startPeriodicNotify() {
         scope.launch {
             try {
-                kotlinx.coroutines.delay(2000) // 启动后等待2秒
+                kotlinx.coroutines.delay(2000) // Wait 2 seconds after startup
                 sendNotify()
 
-                // 每30分钟发送一次 NOTIFY
+                // Send NOTIFY every 30 minutes
                 while (true) {
                     kotlinx.coroutines.delay(30 * 60 * 1000)
                     sendNotify()

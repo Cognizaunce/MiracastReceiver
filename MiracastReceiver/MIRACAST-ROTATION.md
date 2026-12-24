@@ -1,23 +1,23 @@
-# Miracast 旋转与分辨率协商
+# Miracast rotation and resolution negotiation
 
-播放页的旋转按钮仍使用统一的浮动图标与四秒隐藏逻辑。Miracast 单独保存手动角度和最终显示方向，断开重连后恢复，不影响 AirPlay 或 Cast+ 的角度设置。
+The player's rotate button keeps the shared floating icon and four-second auto-hide. Miracast stores its own manual angle and final orientation and restores them after reconnecting, without affecting AirPlay's angle.
 
-下次 RTSP M3 能力查询时，接收端读取本机当前显示模式的实际分辨率。横向使用长边 × 短边；旋转 90° / 270° 后使用短边 × 长边。视频模式必须同时满足硬件 H.264 解码器的尺寸、帧率、High Profile 和 Level 限制；不支持原生尺寸时等比回退。
+At the next RTSP M3 capability query, the receiver reads the real resolution of its current display mode: long side x short side for landscape, short side x long side after a 90° / 270° rotation. A video mode must satisfy the hardware H.264 decoder's size, frame rate, High Profile and Level limits. If the native size is not supported, it falls back proportionally.
 
-自定义分辨率使用 Microsoft WFD 扩展，仅在发送端明确查询时返回：
+Custom resolutions use Microsoft's WFD extensions and are returned only when the sender asks for them:
 
-- `microsoft_custom_video_formats`：以四位十六进制分别编码宽、高、刷新率。
-- `wfdx_video_formats`：使用扩展字段宽度及对应的 H.264 Level，支持超过原有 Level 4.2 上限的模式。
-- 标准 `wfd_video_formats` 保留原有 1080p60 / 1080p30 / 720p60 回退。未查询扩展的发送端不会收到扩展声明。
+- `microsoft_custom_video_formats`: width, height and refresh rate, each as four hexadecimal digits.
+- `wfdx_video_formats`: uses the extended field widths and matching H.264 Level, for modes above the original Level 4.2 limit.
+- The standard `wfd_video_formats` keeps the 1080p60 / 1080p30 / 720p60 fallbacks. Senders that do not ask for extensions do not receive them.
 
-旋转不会主动断开当前会话。停止投屏并重新连接后才能重新协商。发送端可以选择标准回退模式；是否采用自定义竖屏分辨率取决于发送端支持及其选择，不保证所有 Android 手机都支持 Microsoft 扩展。
+Rotating does not disconnect the current session. Stop casting and reconnect to negotiate again. The sender may choose a standard fallback; whether it uses a custom portrait resolution depends on its support and choice, and not every Android phone supports the Microsoft extensions.
 
-日志中的 `WFD: custom receive declaration` 是接收端声明，`WFD: negotiated custom mode` 是 M4 中发送端实际选择。未声明或畸形的自定义 M4 选择会收到 400 响应，避免误用不支持的解码模式。
+In the log, `WFD: custom receive declaration` is what the receiver offered and `WFD: negotiated custom mode` is what the sender chose in M4. An M4 choice that was not offered or is malformed gets a 400 response, so an unsupported mode is never decoded.
 
-协议参考：
+Protocol references:
 
-- [Microsoft 自定义视频格式](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/e886ba33-f731-4f01-ba5f-6e9204804865)
-- [扩展视频格式](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/584aadfe-f0db-4dec-9612-6a1d7bae1b77)
-- [扩展字段与 Level 位图](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/5806ab5b-10de-4aa7-90b2-72d5293c28a3)
+- [Microsoft custom video formats](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/e886ba33-f731-4f01-ba5f-6e9204804865)
+- [Extended video formats](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/584aadfe-f0db-4dec-9612-6a1d7bae1b77)
+- [Extended fields and Level bitmap](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-wfdpe/5806ab5b-10de-4aa7-90b2-72d5293c28a3)
 
-验证覆盖原生与旋转尺寸、等比回退、硬件限制、Level 宏块约束、扩展字段编码、M3 真实字节响应、传统发送端回退及 M4 非法选择拒绝。真实发送端是否选择竖屏模式仍需设备联调。
+Tests cover native and rotated sizes, proportional fallback, hardware limits, Level macroblock limits, extended field encoding, real M3 response bytes, fallback for older senders and rejection of invalid M4 choices. Whether a real sender chooses a portrait mode still needs device testing.

@@ -17,22 +17,22 @@ import androidx.core.content.ContextCompat
 import timber.log.Timber
 
 /**
- * Wi-Fi Direct (P2P) 管理器
- * 用于 Miracast/WFD 设备发现
+ * Wi-Fi Direct (P2P) manager
+ * For Miracast/WFD discovery
  */
 /**
- * @param deviceName 对外显示的 P2P 设备名。Windows 的「无线显示器」列表里显示的就是它，
- *   所以必须和 AirPlay / DLNA 用同一个名字（[com.cognizaunce.miracastreceiver.discovery.DeviceInfoProvider]），
- *   否则同一台设备在不同投屏方式下会显示成不同名称。
+ * @param deviceName P2P name shown in Windows' wireless display list;
+ *   must match AirPlay / DLNA ([com.cognizaunce.miracastreceiver.discovery.DeviceInfoProvider])
+ *   or the device shows up under different names.
  */
 class WifiDirectManager(
     private val context: Context,
     private var deviceName: String
 ) {
     /**
-     * 不少老电视（尤其非 Android TV 认证的整机）根本没有 Wi-Fi Direct，
-     * `getSystemService` 会返回 null。原先用非空强转，一启动就抛异常闪退 ——
-     * 而 Miracast 只是三种投屏方式之一，不该拖垮整个应用。
+     * Many old TVs (esp. non-certified) have no Wi-Fi Direct:
+     * `getSystemService` returns null. A non-null cast crashed at startup,
+     * taking AirPlay / DLNA down with Miracast.
      */
     private val manager: WifiP2pManager? by lazy {
         context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
@@ -70,7 +70,7 @@ class WifiDirectManager(
         val p2p = manager
         if (p2p == null) {
             onStartupState?.invoke(StartupState.UNSUPPORTED)
-            Timber.w("本机不支持 Wi-Fi Direct，Miracast 不可用（AirPlay / DLNA 不受影响）")
+            Timber.w("Wi-Fi Direct is not supported on this device; Miracast is unavailable (AirPlay / DLNA still work)")
             return
         }
 
@@ -84,16 +84,16 @@ class WifiDirectManager(
                 return
             }
 
-            // 注册 Wi-Fi Direct 广播接收器
+            // Register the Wi-Fi Direct broadcast receiver
             registerReceiver()
 
-            // 尝试设置系统级 Wi-Fi Display Sink 信息；Windows 发现无线显示器依赖这个 WFD IE
+            // Try setting the system WFD sink info; Windows needs this IE for discovery
             setWfdInfo()
 
-            // 创建 Wi-Fi Direct 组（作为 GO - Group Owner）
+            // Create the Wi-Fi Direct group (as GO - Group Owner)
             createGroup()
 
-            // 注册本地服务以支持服务发现
+            // Register the local service for service discovery
             registerLocalService()
 
             isStarted = true
@@ -115,7 +115,7 @@ class WifiDirectManager(
         isWfdConfigured = false
 
         try {
-            // 尝试使用反射设置 WFD Info（需要系统权限，但值得一试）
+            // Try setting WFD info by reflection (needs system permission)
             val wfdInfoClass = Class.forName("android.net.wifi.p2p.WifiP2pWfdInfo")
             val wfdInfo = wfdInfoClass.getDeclaredConstructor().newInstance()
 
@@ -133,8 +133,8 @@ class WifiDirectManager(
             }
             if (!enabled) Timber.w("WFD: neither setEnabled nor setWfdEnabled exists")
 
-            // setDeviceType(WFD_SOURCE = 0)  // 实际上我们是 SINK，但先尝试设置
-            // 注意：PRIMARY_SINK = 1, SECONDARY_SINK = 2, SOURCE = 0
+            // setDeviceType(WFD_SOURCE = 0)  // we are a SINK, but try this first
+            // PRIMARY_SINK = 1, SECONDARY_SINK = 2, SOURCE = 0
             val setDeviceTypeMethod = wfdInfoClass.getMethod("setDeviceType", Int::class.java)
             setDeviceTypeMethod.invoke(wfdInfo, 1)  // 1 = PRIMARY_SINK
 
@@ -142,7 +142,7 @@ class WifiDirectManager(
             val setSessionAvailableMethod = wfdInfoClass.getMethod("setSessionAvailable", Boolean::class.java)
             setSessionAvailableMethod.invoke(wfdInfo, true)
 
-            // setControlPort(7236)  // RTSP 端口
+            // setControlPort(7236)  // RTSP port
             val setControlPortMethod = wfdInfoClass.getMethod("setControlPort", Int::class.java)
             setControlPortMethod.invoke(wfdInfo, 7236)
 
@@ -150,7 +150,7 @@ class WifiDirectManager(
             val setMaxThroughputMethod = wfdInfoClass.getMethod("setMaxThroughput", Int::class.java)
             setMaxThroughputMethod.invoke(wfdInfo, 50)
 
-            // 调用 WifiP2pManager.setWFDInfo()；Android 16 上方法名是 setWfdInfo。
+            // WifiP2pManager.setWFDInfo(); named setWfdInfo on Android 16.
             val setWFDInfoMethod = runCatching {
                 WifiP2pManager::class.java.getMethod(
                     "setWFDInfo",
@@ -181,13 +181,13 @@ class WifiDirectManager(
                         WifiP2pManager.BUSY -> "BUSY"
                         else -> "UNKNOWN($reason)"
                     }
-                    Timber.e("❌ Failed to set WFD Info: $reasonText (需要系统权限)")
+                    Timber.e("❌ Failed to set WFD Info: $reasonText (system permission required)")
                 }
             })
 
         } catch (e: SecurityException) {
-            Timber.e(e, "❌ SecurityException: setWFDInfo 需要系统权限 (CONFIGURE_WIFI_DISPLAY)")
-            Timber.e("需要系统签名或 Root 权限才能让 Windows 发现此设备")
+            Timber.e(e, "❌ SecurityException: setWFDInfo needs a system permission (CONFIGURE_WIFI_DISPLAY)")
+            Timber.e("Windows can discover this device only with a system signature or root")
         } catch (e: ClassNotFoundException) {
             Timber.e(e, "❌ WifiP2pWfdInfo class not found")
         } catch (e: NoSuchMethodException) {
@@ -205,13 +205,13 @@ class WifiDirectManager(
                 override fun onSuccess() {
                     Timber.i("Wi-Fi Direct group created successfully")
 
-                    // 查询组信息
+                    // Query the group info
                     manager?.requestGroupInfo(ch) { group ->
                         if (group != null) {
                             Timber.i("Group created - SSID: ${group.networkName}, Owner: ${group.isGroupOwner}")
                             onGroupReady(group)
                         } else {
-                            // onSuccess 只表示框架已受理请求，组信息可能稍后通过连接广播就绪
+                            // onSuccess = request accepted; group info may come later by broadcast
                             Timber.i("Group info not ready yet after createGroup, scheduling recovery check")
                             scheduleGroupRecovery(3_000L)
                         }
@@ -227,9 +227,9 @@ class WifiDirectManager(
                     }
                     Timber.e("Failed to create Wi-Fi Direct group: $reasonText")
 
-                    // 如果失败，尝试作为客户端模式
+                    // On failure, try client mode
                     if (reason == WifiP2pManager.BUSY) {
-                        // 可能已经有组存在，尝试获取当前组信息
+                        // A group may exist; get its info
                         manager?.requestGroupInfo(ch) { group ->
                             if (group != null) {
                                 Timber.i("Existing group found: ${group.networkName}")
@@ -260,16 +260,16 @@ class WifiDirectManager(
     }
 
     /**
-     * 尝试把 P2P 设备名改成 [deviceName]（安卓手机投屏列表里显示的就是它）。
+     * Try renaming the P2P device to [deviceName] (shown in Android cast lists).
      *
-     * Android 11 起系统要求调用方持有 NETWORK_SETTINGS / NETWORK_STACK / OVERRIDE_WIFI_CONFIG
-     * 之一，普通应用通常拿不到。旧系统或系统签名构建可直接成功；
-     * 通过 root 开启 WFD 的设备由服务另外调用 WfdRootHelper 同步名称。
+     * Android 11+ needs NETWORK_SETTINGS / NETWORK_STACK / OVERRIDE_WIFI_CONFIG,
+     * usually not available to apps. Works on older or system-signed builds;
+     * with root WFD the service syncs the name via WfdRootHelper.
      */
     private fun setDeviceName(name: String) {
         val p2pName = P2pDeviceName.fromDisplayName(name) ?: return
         try {
-            // 使用反射设置设备名称（API 限制）
+            // Set the name by reflection (restricted API)
             val setDeviceNameMethod = WifiP2pManager::class.java.getMethod(
                 "setDeviceName",
                 WifiP2pManager.Channel::class.java,
@@ -300,7 +300,7 @@ class WifiDirectManager(
         val ch = channel ?: return
 
         try {
-            // 创建 WFD 服务信息
+            // Create the WFD service info
             val record = mapOf(
                 "version" to "1.0",
                 "type" to "miracast-sink",
@@ -322,8 +322,8 @@ class WifiDirectManager(
             })
 
         } catch (e: SecurityException) {
-            // 用户拒绝定位权限时走这里 —— Miracast 用不了，但不该影响 AirPlay / DLNA
-            Timber.w("注册 P2P 本地服务被拒绝（缺少定位权限），Miracast 不可用")
+            // Location denied: no Miracast, AirPlay / DLNA unaffected
+            Timber.w("P2P local service registration denied (no location permission); Miracast is unavailable")
         } catch (e: Exception) {
             Timber.e(e, "Error registering local service")
         }
@@ -365,7 +365,7 @@ class WifiDirectManager(
 
     private fun schedulePeerDiscovery() {
         mainHandler.removeCallbacks(refreshDiscovery)
-        // 等 TETHER_INTERFACE_STATE_CHANGED 完成切入 GroupCreatedState，避免在 GroupNegotiationState 被拒
+        // Wait for TETHER_INTERFACE_STATE_CHANGED (GroupCreatedState); GroupNegotiationState rejects this
         mainHandler.postDelayed(refreshDiscovery, 1_000L)
     }
 
@@ -373,7 +373,7 @@ class WifiDirectManager(
         val ch = channel ?: return
         if (!isStarted || p2pUnsupported) return
 
-        // Android 会在超时或移除 P2P 组时结束发现。空闲时刷新，避免干扰已连接的发送端。
+        // Discovery ends on timeout or group removal. Refresh when idle, not during a session.
         mainHandler.postDelayed(refreshDiscovery, 90_000L)
         try {
             manager?.requestGroupInfo(ch) { group ->
@@ -429,7 +429,7 @@ class WifiDirectManager(
                             mainHandler.removeCallbacks(recoverGroup)
                             onStartupState?.invoke(StartupState.WIFI_DISABLED)
                         } else if (state == WifiManager.WIFI_STATE_ENABLED && !isInitialStickyBroadcast) {
-                            // 三星等机型重开 Wi-Fi 后 P2P 会停在 P2pDisabledState，需主动建组唤醒并重注 WFD IE
+                            // Samsung etc. stay in P2pDisabledState after Wi-Fi restarts: recreate the group and WFD IE
                             Timber.i("Wi-Fi enabled, scheduling P2P group recovery")
                             hasReportedGroup = false
                             scheduleGroupRecovery(2_000L)
@@ -450,15 +450,15 @@ class WifiDirectManager(
 
                     WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                         Timber.d("Wi-Fi P2P peers changed")
-                        // requestPeers 需要定位权限，用户拒绝时会抛 SecurityException。
-                        // 这里是广播回调，异常没人接就直接崩掉整个应用。
+                        // requestPeers throws SecurityException without location permission;
+                        // uncaught in a broadcast callback, it crashes the app.
                         channel?.let { ch ->
                             try {
                                 manager?.requestPeers(ch) { peerList ->
                                     Timber.d("Peers discovered: ${peerList.deviceList.size}")
                                 }
                             } catch (e: SecurityException) {
-                                Timber.w("requestPeers 被拒绝（缺少定位权限）")
+                                Timber.w("requestPeers denied (no location permission)")
                             }
                         }
                     }
@@ -495,9 +495,9 @@ class WifiDirectManager(
         }
 
         try {
-            // 必须走 ContextCompat：带 flags 的 registerReceiver 重载是 API 26 才有的，
-            // 在 Android 5/6/7 上直接调用会抛 NoSuchMethodError 导致应用一启动就闪退
-            // （minSdk 是 21，这类老电视确实装得上）。
+            // Must be ContextCompat: registerReceiver with flags is API 26+,
+            // NoSuchMethodError at startup on Android 5/6/7
+            // (minSdk 21, so such TVs can install it).
             ContextCompat.registerReceiver(
                 context, receiver, intentFilter, ContextCompat.RECEIVER_NOT_EXPORTED
             )
@@ -515,7 +515,7 @@ class WifiDirectManager(
         p2pUnsupported = false
 
         try {
-            // 移除本地服务
+            // Remove the local service
             channel?.let { ch ->
                 manager?.clearLocalServices(ch, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
@@ -527,7 +527,7 @@ class WifiDirectManager(
                     }
                 })
 
-                // 移除组
+                // Remove the group
                 manager?.removeGroup(ch, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
                         Timber.i("Wi-Fi Direct group removed")
@@ -539,7 +539,7 @@ class WifiDirectManager(
                 })
             }
 
-            // 注销广播接收器
+            // Unregister the broadcast receiver
             receiver?.let {
                 context.unregisterReceiver(it)
                 receiver = null

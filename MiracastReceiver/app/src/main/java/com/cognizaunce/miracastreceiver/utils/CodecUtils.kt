@@ -5,7 +5,7 @@ import android.media.MediaFormat
 import timber.log.Timber
 
 /**
- * 编解码工具类
+ * Codec helpers
  */
 object CodecUtils {
 
@@ -14,7 +14,7 @@ object CodecUtils {
     const val MIME_AUDIO_AAC = MediaFormat.MIMETYPE_AUDIO_AAC
 
     /**
-     * 检查是否支持指定视频解码器
+     * Checks whether a video decoder is supported
      */
     fun isVideoDecoderSupported(mimeType: String): Boolean {
         return try {
@@ -36,7 +36,7 @@ object CodecUtils {
     }
 
     /**
-     * 获取支持的解码器列表
+     * Returns the supported decoders
      */
     fun getSupportedVideoDecoders(): List<String> {
         val decoders = mutableListOf<String>()
@@ -62,7 +62,7 @@ object CodecUtils {
     }
 
     /**
-     * 获取推荐的视频配置
+     * Returns the recommended video configuration
      */
     fun getRecommendedVideoConfig(): VideoConfig {
         val supportsH265 = isVideoDecoderSupported(MIME_VIDEO_H265)

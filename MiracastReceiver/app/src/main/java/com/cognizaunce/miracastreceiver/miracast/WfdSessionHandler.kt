@@ -10,24 +10,24 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Wi-Fi Display RTSP 会话处理器（Sink 侧）。
+ * Wi-Fi Display RTSP session (sink side).
  *
- * 重要：WFD 里 **Source 才是 RTSP 监听方**，Sink 必须主动连到 Source 的 7236 端口。
- * 这一点已对 Windows 11 的 MSMiracastSource 实测确认。连接建立后，双方在同一条 TCP 上
- * 互为客户端和服务端：
+ * In WFD **the source is the RTSP listener**; the sink connects to its port 7236.
+ * Tested with Windows 11's MSMiracastSource. Both sides are then
+ * client and server on one TCP connection:
  *
  * ```
- * M1  Source → Sink   OPTIONS         本类回 200 + Public
- * M2  Sink   → Source OPTIONS         本类主动发
- * M3  Source → Sink   GET_PARAMETER   本类回能力集（必须含 wfd_client_rtp_ports）
- * M4  Source → Sink   SET_PARAMETER   选定格式 + presentation URL
+ * M1  Source → Sink   OPTIONS         reply 200 + Public
+ * M2  Sink   → Source OPTIONS         sent by us
+ * M3  Source → Sink   GET_PARAMETER   reply capabilities (needs wfd_client_rtp_ports)
+ * M4  Source → Sink   SET_PARAMETER   chosen format + presentation URL
  * M5  Source → Sink   SET_PARAMETER   wfd_trigger_method: SETUP
- * M6  Sink   → Source SETUP           本类主动发，带 client_port
- * M7  Sink   → Source PLAY            本类主动发，之后 RTP 开始流入
+ * M6  Sink   → Source SETUP           sent by us, with client_port
+ * M7  Sink   → Source PLAY            sent by us, then RTP starts
  * ```
  *
- * @param socket 已连接到 Source 的 TCP 连接
- * @param rtpPort 本机用于接收 RTP 的 UDP 端口，会在 M3 和 M6 里告知 Source
+ * @param socket TCP connection to the source
+ * @param rtpPort local UDP port for RTP, announced in M3 and M6
  */
 class WfdSessionHandler(
     private val context: Context,
@@ -76,15 +76,15 @@ class WfdSessionHandler(
         }
     }
 
-    // ─── 读取一条完整 RTSP 消息（头部 + 按 Content-Length 读 body）────────────
+    // ─── Read one RTSP message (headers + Content-Length body) ───────────────
     private fun readMessage(): String? {
-        // 握手失败的 Source 可能一直不关闭 TCP。不能永久占住唯一的会话循环。
-        // 正常播放时保留更长时间，允许 Source 按协议发送 keep-alive。
+        // A failed source may never close TCP; do not let it block the session loop.
+        // Longer timeout while playing, for the source's keep-alives.
         socket.soTimeout = if (sessionId.isEmpty()) 15_000 else 90_000
         val buf = StringBuilder()
         val one = ByteArray(1)
 
-        // 读到头部结束
+        // End of headers
         while (!buf.endsWith("\r\n\r\n")) {
             val n = input.read(one)
             if (n <= 0) return null
@@ -95,7 +95,7 @@ class WfdSessionHandler(
             }
         }
 
-        // 按 Content-Length 读 body（不能用 readLine，长度不足会静默截断）
+        // Read by Content-Length (readLine may truncate silently)
         val contentLength = Regex("(?i)Content-Length:\\s*(\\d+)")
             .find(buf)?.groupValues?.get(1)?.toIntOrNull() ?: 0
         if (contentLength > 0) {
@@ -122,7 +122,7 @@ class WfdSessionHandler(
         output.flush()
     }
 
-    // ─── 处理 Source 发来的请求 ──────────────────────────────────────────────
+    // ─── Requests from the source ────────────────────────────────────────────
     private fun handleRequest(msg: String) {
         val method = msg.substringBefore(' ')
         val cseq = header(msg, "CSeq") ?: "0"
@@ -149,8 +149,8 @@ class WfdSessionHandler(
                     Timber.i("WFD: M4 UIBC body = %s",
                         msg.substringAfter("\r\n\r\n", "").replace("\r\n", " | "))
                 }
-                // M4 里的 presentation URL 有两个值（"<url> none"），只能取第一个，
-                // 否则拼出的 SETUP 请求行会多一段，Source 判定畸形直接断链。
+                // M4's presentation URL has two values ("<url> none"); use only the first,
+                // or SETUP is malformed and the source disconnects.
                 param(msg, "wfd_presentation_URL")
                     ?.substringBefore(' ')
                     ?.takeIf { it.startsWith("rtsp://") }
@@ -158,7 +158,7 @@ class WfdSessionHandler(
                         presentationUrl = it
                         Timber.i("WFD: presentation URL = $it")
                     }
-                // M4 里 Source 回选的格式，第 5 个字段就是它选中的 CEA 分辨率位
+                // Format chosen in M4; field 5 is the CEA resolution bit
                 (param(msg, "wfdx_video_formats") ?: param(msg, "wfd_video_formats"))?.let { selected ->
                     Timber.i("WFD: source selected video format = $selected")
                     val ceaBit = selected.split(' ').getOrNull(4)?.toLongOrNull(16) ?: 0L
@@ -208,7 +208,7 @@ class WfdSessionHandler(
         }
     }
 
-    // ─── 处理 Source 对我们请求的响应 ────────────────────────────────────────
+    // ─── Responses to our requests ───────────────────────────────────────────
     private fun handleResponse(msg: String) {
         if (header(msg, "CSeq")?.toIntOrNull() == idrRequestCseq) {
             val status = msg.substringBefore("\r\n").split(' ').getOrNull(1)?.toIntOrNull() ?: 0
@@ -231,7 +231,7 @@ class WfdSessionHandler(
         }
     }
 
-    // ─── 我们主动发起的请求 ──────────────────────────────────────────────────
+    // ─── Our requests ────────────────────────────────────────────────────────
     private fun sendOptions() = send(
         "OPTIONS * RTSP/1.0\r\n" +
             "CSeq: ${outCseq.incrementAndGet()}\r\n" +
@@ -258,14 +258,14 @@ class WfdSessionHandler(
         )
     }
 
-    // ─── 响应构造 ───────────────────────────────────────────────────────────
+    // ─── Build responses ─────────────────────────────────────────────────────
     private fun sendOk(cseq: String, extraHeaders: String = "") =
         send("RTSP/1.0 200 OK\r\nCSeq: $cseq\r\n$extraHeaders\r\n")
 
     /**
-     * M3 能力响应：Source 问什么答什么，不认识的参数直接不答。
-     * 实测 Windows 会问 27 项（含 wfd2_* / intel_* / microsoft_* 私有扩展），
-     * 标准模式始终保留；仅在 Source 查询扩展时声明硬件支持的自定义分辨率。
+     * M3 capabilities: answer what the source asks, skip unknown parameters.
+     * Windows asks for 27 (incl. private wfd2_* / intel_* / microsoft_*).
+     * Standard modes always; custom resolutions only if asked and supported.
      */
     private fun sendCapabilities(cseq: String, requested: Set<String>) {
         val mode = if ("microsoft_custom_video_formats" in requested || "wfdx_video_formats" in requested)
@@ -287,7 +287,7 @@ class WfdSessionHandler(
                 wfdVideoCapabilityLines(requested, mode).forEach { append(it).append("\r\n") }
                 append("wfd_audio_codecs: $AUDIO_CODECS\r\n")
             }
-            // 关键：告诉 Source 往哪个 UDP 端口发 RTP，缺了这项收不到画面
+            // Required: UDP port for RTP; no picture without it
             append("wfd_client_rtp_ports: RTP/AVP/UDP;unicast $rtpPort 0 mode=play\r\n")
             append("wfd_content_protection: none\r\n")
             // EDID generated from the device's real display (mode/size/refresh/name).
@@ -298,8 +298,8 @@ class WfdSessionHandler(
                 append("wfd_display_edid: none\r\n")
             }
             if (uibcEnabled) {
-                // UIBC 方向：Source 在 M4 里提供它监听的 TCP 端口，Sink 主动连过去发送输入。
-                // Sink 自己的能力里 port 必须为 none，不能填自己的监听端口。
+                // UIBC: the source gives its TCP port in M4, the sink connects and sends input.
+                // Our own port must be none, not a listening port.
                 append("wfd_uibc_capability: input_category_list=GENERIC,HIDC;generic_cap_list=Mouse,SingleTouch;hidc_cap_list=Keyboard/USB,Mouse/USB;port=none\r\n")
             } else {
                 append("wfd_uibc_capability: none\r\n")
@@ -319,7 +319,7 @@ class WfdSessionHandler(
         )
     }
 
-    // ─── 解析辅助 ───────────────────────────────────────────────────────────
+    // ─── Parsing ─────────────────────────────────────────────────────────────
     private fun header(msg: String, name: String): String? =
         Regex("(?i)^$name:\\s*(.+)$", RegexOption.MULTILINE)
             .find(msg)?.groupValues?.get(1)?.trim()
@@ -341,7 +341,7 @@ class WfdSessionHandler(
         context.startActivity(intent)
     }
 
-    /** Source 在 M4 里开启 UIBC 后，Sink 主动连到 Source 的 UIBC 端口。 */
+    /** Source enabled UIBC in M4: connect to its UIBC port. */
     private fun connectUibc() {
         if (!uibcEnabled) return
         if (uibcSender?.connected == true) return
@@ -378,7 +378,7 @@ class WfdSessionHandler(
     }
 
     /**
-     * Source 关闭 UIBC 时立刻停止转发并清空桥接，避免输入继续发往旧端口。
+     * UIBC disabled: stop forwarding and clear the bridge at once.
      */
     private fun disconnectUibc() {
         val sender = uibcSender ?: return

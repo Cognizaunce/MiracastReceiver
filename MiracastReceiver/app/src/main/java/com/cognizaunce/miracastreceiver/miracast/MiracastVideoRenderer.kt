@@ -5,16 +5,16 @@ import com.cognizaunce.miracastreceiver.airplay.VideoDecoder
 import timber.log.Timber
 
 /**
- * Miracast 视频送显：把 [TsDemuxer] 解出的 H.264 访问单元直接喂给 MediaCodec。
+ * Miracast video: feeds H.264 access units from [TsDemuxer] straight to MediaCodec.
  *
- * 刻意不经过 ExoPlayer —— 播放器的缓冲和时钟同步对第二屏幕这种实时用途是负担，
- * 实测会引入 10 秒以上延迟。这里沿用 AirPlay 镜像同样的做法（见
- * [com.cognizaunce.miracastreceiver.airplay.handshake.MirrorStreamServer]）：收到即解码、解完即送显。
+ * Bypasses ExoPlayer: its buffering and clock sync added 10+ s of delay in tests.
+ * Same approach as AirPlay mirroring (see
+ * [com.cognizaunce.miracastreceiver.airplay.handshake.MirrorStreamServer]): decode on arrival, show at once.
  *
- * H.264 的 SPS/PPS 在 TS 码流里是带内传输的（每个 IDR 前会重复），所以这里先攒够
- * SPS+PPS 才能初始化解码器，在那之前的帧只能丢弃 —— 通常一两百毫秒内就会等到。
+ * SPS/PPS are in-band (repeated before each IDR), so collect both before starting the decoder;
+ * earlier frames are dropped, usually 100-200ms.
  *
- * @param surfaceProvider 取当前可用的 Surface；应用切后台时会返回 null
+ * @param surfaceProvider current Surface, or null in the background
  */
 class MiracastVideoRenderer(
     private val surfaceProvider: () -> Surface?,
@@ -47,8 +47,8 @@ class MiracastVideoRenderer(
     fun requestStop() { released = true }
 
     /**
-     * 数据有丢失时调用：残缺的帧会让解码器输出花屏，而且错误会沿着帧间预测一直传播下去，
-     * 所以必须丢弃后续帧直到下一个 IDR 才重新开始解码。
+     * On data loss: partial frames corrupt the picture and spread through prediction,
+     * so drop everything until the next IDR.
      */
     fun onDiscontinuity() {
         clearPendingUnits()
@@ -59,7 +59,7 @@ class MiracastVideoRenderer(
         }
     }
 
-    /** [TsDemuxer] 的回调入口。 */
+    /** [TsDemuxer] callback. */
     fun onAccessUnit(unit: ByteArray, ptsUs: Long) {
         if (released) return
         val now = android.os.SystemClock.elapsedRealtime()
@@ -82,14 +82,14 @@ class MiracastVideoRenderer(
             return
         }
 
-        // Surface 变了（手动旋转切换渲染视图）先尝试原地换输出，不用等关键帧
+        // Surface changed (manual rotation): try switching in place, no keyframe wait
         val current = decoder
         if (current != null && surface !== configuredSurface && current.switchOutputSurface(surface)) {
             Timber.i("Miracast: surface changed — switched decoder output in place")
             configuredSurface = surface
         }
 
-        // Surface 变了（应用切后台再回前台会换新的）就重建解码器，否则画面会一直黑
+        // Surface changed (back from background): rebuild or stay black
         if (decoder == null || surface !== configuredSurface) {
             if (!rebuildDecoder(surface)) {
                 droppedBeforeConfig++
@@ -100,7 +100,7 @@ class MiracastVideoRenderer(
             }
         }
 
-        // Surface 就绪后，从暂存的 IDR 开始，按原顺序送入依赖它的帧。
+        // Surface ready: feed the stored IDR and its dependent frames in order.
         if (pendingUnits.isNotEmpty()) {
             if (!containsIdr(unit)) {
                 for (pending in pendingUnits) decodeAccessUnit(pending.data, pending.ptsUs)
@@ -111,7 +111,7 @@ class MiracastVideoRenderer(
     }
 
     private fun decodeAccessUnit(unit: ByteArray, ptsUs: Long) {
-        // 新解码器必须从 IDR 开始，否则解出来是花的
+        // A new decoder must start at an IDR
         if (awaitingKeyframe) {
             if (!containsIdr(unit)) return
             awaitingKeyframe = false
@@ -140,7 +140,7 @@ class MiracastVideoRenderer(
     }
 
     private fun bufferUntilSurfaceReady(unit: ByteArray, ptsUs: Long) {
-        // 投屏端可能在播放页创建之前就发出首个 IDR，之后很久才再次发送。
+        // The first IDR may arrive before the player exists, the next one much later.
         if (containsIdr(unit)) {
             clearPendingUnits()
         } else if (pendingUnits.isEmpty()) {
@@ -172,7 +172,7 @@ class MiracastVideoRenderer(
         return true
     }
 
-    /** 从访问单元里提取 SPS(type 7) / PPS(type 8)，带起始码保存以便直接作为 csd 使用。 */
+    /** Extract SPS(type 7) / PPS(type 8) with start codes, usable as csd. */
     private fun captureParameterSets(unit: ByteArray) {
         if (sps != null && pps != null) return
         forEachNal(unit) { start, end ->
@@ -200,7 +200,7 @@ class MiracastVideoRenderer(
         return found
     }
 
-    /** 遍历 Annex B 码流里的每个 NAL（回调收到的是去掉起始码后的区间）。 */
+    /** Visit each NAL in an Annex B stream (range excludes the start code). */
     private inline fun forEachNal(data: ByteArray, action: (start: Int, end: Int) -> Unit) {
         var i = 0
         var nalStart = -1

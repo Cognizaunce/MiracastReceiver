@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  设置项背景。电视上只能用遥控器 D-pad 操作，必须有明显的焦点态，
-  否则用户根本看不出光标落在哪一行。
+  Setting row background. TVs only have a D-pad, so focus must be obvious
+  or the selected row is invisible.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">

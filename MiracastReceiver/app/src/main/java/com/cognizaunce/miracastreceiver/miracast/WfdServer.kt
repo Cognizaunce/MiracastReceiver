@@ -10,22 +10,22 @@ import com.cognizaunce.miracastreceiver.service.PlaybackSessions
 import com.cognizaunce.miracastreceiver.service.PlaybackSessionManager.Source
 
 /**
- * Wi-Fi Display (Miracast) 会话发起器。
+ * Starts Wi-Fi Display (Miracast) sessions.
  *
- * 注意这里**不是** RTSP 服务器 —— WFD 规范里 Source 才是监听方。实测（Windows 11
- * MSMiracastSource）确认：Source 接入 P2P 组后会在自己的 7236 端口等待，Sink 必须
- * 主动连过去，否则双方互等到超时（约 60 秒）后断开。
+ * **Not** an RTSP server: in WFD the source listens. Tested (Windows 11
+ * MSMiracastSource): after joining the P2P group it waits on its port 7236, and the sink must
+ * connect, or both wait ~60s and time out.
  *
- * 因此本类的职责是：
- *   1. 在 P2P 网段里找出正在监听 7236 的 Source
- *   2. 连过去，交给 [WfdSessionHandler] 跑 M1–M7
- *   3. 会话期间用 [RtpReceiver] 收 RTP（MPEG-2 TS）
+ * This class:
+ *   1. Finds the source listening on 7236 in the P2P subnet
+ *   2. Connects and hands over to [WfdSessionHandler] for M1–M7
+ *   3. Receives RTP (MPEG-2 TS) via [RtpReceiver]
  *
- * 前置条件：Source 能发现本机，依赖 wpa_supplicant 广播 WFD IE，这需要 root 注入
- * （见 [WfdRootHelper]）—— 应用自身调 setWFDInfo 会被系统拒绝。
+ * Requires discovery: wpa_supplicant must broadcast the WFD IE, injected by root
+ * (see [WfdRootHelper]); the system rejects setWFDInfo from apps.
  *
- * @param port Source 的 RTSP 监听端口（WFD 标准 7236）
- * @param rtpPort 本机接收 RTP 的 UDP 端口
+ * @param port source's RTSP port (WFD standard 7236)
+ * @param rtpPort local UDP port for RTP
  */
 class WfdServer(
     private val context: Context,
@@ -46,7 +46,7 @@ class WfdServer(
     private val retryAfter = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val rtpPorts = mutableSetOf<Int>()
 
-    // 与旧实现保持同样的回调签名，服务层无需改动
+    // Same callback signature as before; service layer unchanged
     var onConnectionRequested: ((clientName: String, clientAddress: String) -> Unit)? = null
     var onConnectionEstablished: ((sessionId: String) -> Unit)? = null
     var onStreamStarted: ((rtpPort: Int) -> Unit)? = null
@@ -56,7 +56,7 @@ class WfdServer(
     companion object {
         private const val SCAN_INTERVAL_MS = 3_000L
         private const val CONNECT_TIMEOUT_MS = 400
-        private const val SCAN_CHUNK = 32          // 每批并发探测的地址数
+        private const val SCAN_CHUNK = 32          // Addresses probed at once
         private const val MAX_CONNECTIONS = 8
     }
 
@@ -87,10 +87,10 @@ class WfdServer(
     /**
      * Keep discovering new senders while established sessions run independently.
      *
-     * 关键：不能「探测后关闭再重连」—— Source 的监听队列只接受一次连接，探测连接会被它
-     * 当成 Sink 正式接入，随后 listener 就关闭了；等我们再连时必然 ECONNREFUSED，
-     * 而 Source 那边看到会话刚建立就断开，直接报"连接失败"。
-     * 所以扫描成功的那条 socket 直接用作会话连接。
+     * Never probe, close and reconnect: the source accepts one connection and takes the probe
+     * as the sink, then closes its listener. Reconnecting gets ECONNREFUSED
+     * and the source reports "connection failed".
+     * So the scan's socket becomes the session.
      */
     private suspend fun scanSources() {
         val prefix = (if (subnetProvider != null) subnetProvider.invoke() else p2pSubnetPrefix()) ?: return
@@ -145,8 +145,8 @@ class WfdServer(
     }
 
     /**
-     * 取本机 P2P 接口的 /24 前缀（通常是 "192.168.49."）。
-     * 组主地址本身要排除掉，剩下的就是 Source 可能拿到的地址。
+     * /24 prefix of the local P2P interface (usually "192.168.49.").
+     * Minus the group owner's address = possible source addresses.
      */
     private fun p2pSubnetPrefix(): String? = try {
         NetworkInterface.getNetworkInterfaces().toList()
@@ -173,9 +173,9 @@ class WfdServer(
         val sourceIp = socket.inetAddress.hostAddress ?: "unknown"
         onConnectionRequested?.invoke("Windows PC", sourceIp)
 
-        // RTP 接收必须先起来：M3 会把端口告诉 Source，M7 之后随时可能来包。
-        // 送显目标复用镜像专用 SurfaceView（与 AirPlay 镜像同一块），
-        // 播放页尚未创建时返回 null，解码器会等它就绪。
+        // Start RTP first: M3 announces the port, packets may come right after M7.
+        // Output is the mirror SurfaceView shared with AirPlay;
+        // null until the player exists, the decoder waits.
         val receiver = RtpReceiver(sessionRtpPort, {
             if (renderingAllowed.get()) com.cognizaunce.miracastreceiver.ui.PlayerActivity.miracastSurface else null
         }).apply {
@@ -217,7 +217,7 @@ class WfdServer(
                 }
             }
 
-            handler.handleSession()          // 阻塞直到会话结束
+            handler.handleSession()          // Block until the session ends
         } finally {
             renderingAllowed.set(false)
             receiver.onVideoRecoveryRequested = null

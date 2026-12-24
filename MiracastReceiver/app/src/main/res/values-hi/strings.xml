@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">स्क्रीन के अनुसार अपने आप घुमाएँ</string>
     <string name="notification_stop_cast">कास्टिंग बंद करें</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">कास्ट कनेक्शन की प्रतीक्षा की जा रही है…</string>
     <string name="device_ip">डिवाइस IP: %s</string>
     <string name="device_ip_fetching">पता लगाया जा रहा है…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">सेवा शुरू हो रही है…</string>
     <string name="status_permission_denied">स्थान की अनुमति नहीं दी गई, इसलिए Windows वायरलेस कास्टिंग उपलब्ध नहीं है</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">\"दूसरे ऐप के ऊपर दिखाएं\" अनुमति ज़रूरी है</string>
     <string name="overlay_permission_message">जब यह ऐप खुला न हो (जैसे चालू होने पर अपने-आप शुरू होने के बाद या होम स्क्रीन पर लौटने के बाद), तो सिस्टम कास्ट स्क्रीन को दिखने से रोक देता है और लगता है कि कास्टिंग काम नहीं कर रही।\n\nकृपया अगले सेटिंग पेज पर इस ऐप के लिए यह अनुमति चालू करें।</string>
     <string name="overlay_permission_open">सेटिंग खोलें</string>
     <string name="overlay_permission_later">बाद में</string>
     <string name="overlay_settings_missing">इस डिवाइस पर यह सेटिंग पेज नहीं है। adb से चलाएं: appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">कास्ट अनुरोध</string>
     <string name="allow">अनुमति दें</string>
     <string name="deny">अस्वीकार करें</string>
     <string name="remember_device">इस डिवाइस को याद रखें</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">कनेक्ट है</string>
     <string name="playing">चल रहा है</string>
     <string name="status_paused">रोका गया</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">इमेज लोड नहीं हो सकी</string>
     <string name="status_slideshow_paused">स्लाइड शो रोका गया</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">और</string>
     <string name="menu_stream_info">वीडियो जानकारी</string>
     <string name="menu_stream_info_hide">वीडियो जानकारी छिपाएं</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">ओरिजनल</string>
     <string name="speed_title">प्लेबैक गति</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">वीडियो जानकारी</string>
     <string name="info_source_resolution">स्रोत रिज़ॉल्यूशन</string>
     <string name="info_display_resolution">डिस्प्ले रिज़ॉल्यूशन</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">बिटरेट</string>
     <string name="info_network_speed">नेटवर्क गति</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">कास्ट की गई इमेज</string>
     <string name="cd_rotate_screen">स्क्रीन घुमाएं</string>
     <string name="cd_previous">पिछला</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">आगे करें</string>
     <string name="cd_next">अगला</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">कास्ट रिसीवर सेवा</string>
     <string name="notification_channel_description">कास्ट रिसीवर सेवा को चालू रखती है</string>
     <string name="notification_waiting">AirPlay / DLNA / Miracast कनेक्शन की प्रतीक्षा</string>

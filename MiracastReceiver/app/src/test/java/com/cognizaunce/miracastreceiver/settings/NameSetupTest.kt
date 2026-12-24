@@ -10,10 +10,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 class NameSetupTest {
     @Test fun namesRespectUtf8DnsBudget() {
-        assertEquals("客厅电视", ReceiverName.normalize("  客厅电视  "))
+        assertEquals("거실티비", ReceiverName.normalize("  거실티비  "))
         assertEquals("📺 Bedroom", ReceiverName.normalize("📺 Bedroom"))
-        assertNotNull(ReceiverName.normalize("客".repeat(16)))
-        assertNull(ReceiverName.normalize("客".repeat(17)))
+        assertNotNull(ReceiverName.normalize("거".repeat(16)))
+        assertNull(ReceiverName.normalize("거".repeat(17)))
         assertNotNull(ReceiverName.normalize("a".repeat(48)))
         assertNull(ReceiverName.normalize("a".repeat(49)))
         assertNull(ReceiverName.normalize(" \t "))
@@ -57,22 +57,22 @@ class NameSetupTest {
             assertEquals("Original TV", name.get())
             assertTrue(request(server.url, "GET", path = URI(server.url).path + "?name=Wrong").startsWith("HTTP/1.1 404"))
             assertEquals("Original TV", name.get())
-            val body = "name=" + URLEncoder.encode(" 客厅电视 ", "UTF-8")
+            val body = "name=" + URLEncoder.encode(" 거실티비 ", "UTF-8")
             val response = request(server.url, "POST", body)
             assertTrue(response.startsWith("HTTP/1.1 200"))
             assertTrue(response.contains("Saved"))
             assertTrue(response.contains("Cache-Control: no-store"))
-            assertEquals("客厅电视", name.get())
-            for (invalid in listOf("", " ", "客".repeat(17), "A\nB")) {
+            assertEquals("거실티비", name.get())
+            for (invalid in listOf("", " ", "거".repeat(17), "A\nB")) {
                 assertTrue(request(server.url, "POST", "name=" + URLEncoder.encode(invalid, "UTF-8"))
                     .startsWith("HTTP/1.1 400"))
-                assertEquals("客厅电视", name.get())
+                assertEquals("거실티비", name.get())
             }
             assertTrue(request(server.url, "POST", "name=One&name=Two").startsWith("HTTP/1.1 400"))
             assertTrue(request(server.url, "PUT", "name=Wrong").startsWith("HTTP/1.1 405"))
             assertTrue(request(server.url, "POST", "name=Wrong", extra = "Transfer-Encoding: chunked\r\n")
                 .startsWith("HTTP/1.1 400"))
-            assertEquals("客厅电视", name.get())
+            assertEquals("거실티비", name.get())
         }
     }
 

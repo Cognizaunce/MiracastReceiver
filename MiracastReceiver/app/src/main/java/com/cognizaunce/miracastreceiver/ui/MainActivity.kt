@@ -31,7 +31,7 @@ import android.widget.TextView
 import android.widget.ProgressBar
 
 /**
- * 主 Activity - 等待投屏连接
+ * Main activity - waits for cast connections
  */
 class MainActivity : AppCompatActivity() {
 
@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 定位权限弹窗还在时不叠加悬浮窗权限提示，等它有结果再说 */
+    /** Do not stack the overlay prompt on the location prompt */
     private var wifiPermissionPending = false
     private var overlayPromptShown = false
 
@@ -61,16 +61,16 @@ class MainActivity : AppCompatActivity() {
         private const val REQUEST_CODE_PERMISSIONS = 1001
 
         /**
-         * Wi-Fi Direct 需要的危险权限，必须运行时申请。
+         * Dangerous permissions for Wi-Fi Direct, requested at runtime.
          *
-         * 少了它 `WifiP2pManager.createGroup()` 会抛 SecurityException，Miracast 直接不可用
-         * （AirPlay / DLNA 不受影响）。Android 13+ 用 NEARBY_WIFI_DEVICES 取代定位权限。
+         * Without them `WifiP2pManager.createGroup()` throws SecurityException: no Miracast
+         * (AirPlay / DLNA unaffected). Android 13+ uses NEARBY_WIFI_DEVICES instead of location.
          */
         private val WIFI_DIRECT_PERMISSIONS: Array<String>
             get() = if (Build.VERSION.SDK_INT >= 33) {
                 arrayOf(Manifest.permission.NEARBY_WIFI_DEVICES)
             } else {
-                // Android 12+ 只申请 FINE 会被系统直接拒绝，必须两个一起申请
+                // Android 12+ rejects FINE alone; request both
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION
@@ -85,7 +85,7 @@ class MainActivity : AppCompatActivity() {
         initServices()
         initViews()
         AppSettings.observe(this, nameListener)
-        // 切换语言会重建本页（savedInstanceState 非空），这时不要把权限弹窗再弹一遍
+        // Language change recreates this screen (savedInstanceState set); do not prompt again
         if (savedInstanceState == null) {
             requestWifiDirectPermissions()
         } else {
@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         val granted = grantResults.isNotEmpty() &&
             grantResults.all { it == PackageManager.PERMISSION_GRANTED }
         if (granted) {
-            // 权限是在服务启动之后才拿到的，重启一次服务让 Wi-Fi Direct 重新初始化
+            // Granted after the service started: restart it to re-init Wi-Fi Direct
             Timber.i("Wi-Fi Direct permissions granted, restarting cast service")
             startCastService()
         } else {
@@ -133,11 +133,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 「显示在其他应用上层」权限。
+     * "Display over other apps" permission.
      *
-     * Android 10 起系统禁止后台启动 Activity，前台服务也不例外。开机自启或者用户按了
-     * 主页键之后，应用不在前台，投屏连上时服务拉起播放页会被系统静默拦截 —— 声音、
-     * 解码都在跑，屏幕上却什么都没有。持有这个权限的应用可以豁免该限制。
+     * Android 10+ blocks background activity starts, even from a foreground service. After boot
+     * or Home, the player is silently blocked: audio and decoding run,
+     * but the screen stays empty. This permission exempts the app.
      */
     private fun promptOverlayPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:$packageName")
         )
-        // 部分电视的设置页不认带包名的 Intent，退回到列表页让用户自己找
+        // Some TVs reject the Intent with a package name; fall back to the list
         val intents = listOf(withPackage, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
         for (intent in intents) {
             try {
@@ -190,7 +190,7 @@ class MainActivity : AppCompatActivity() {
         settingsMenu = ReceiverSettingsMenu(this, gear)
         gear.setOnClickListener { settingsMenu.toggle() }
 
-        // 设置设备名称
+        // Set the device name
         val deviceName = deviceInfoProvider.getDeviceName()
         tvDeviceName.text = deviceName
         deviceNameDialog = DeviceNameDialog(this)
@@ -216,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             Timber.w("WiFi not connected")
         }
 
-        // 获取 IP 地址
+        // Get the IP address
         val ipAddress = NetworkUtils.getLocalIpAddress(this)
         if (ipAddress != null) {
             tvDeviceIp.text = getString(R.string.device_ip, ipAddress)
@@ -225,11 +225,11 @@ class MainActivity : AppCompatActivity() {
             tvDeviceIp.text = getString(R.string.device_ip, getString(R.string.device_ip_fetching))
         }
 
-        // 启动服务
+        // Start the service
         startCastService()
         startAdvertising()
 
-        // 更新状态
+        // Update the status
         updateStatus()
     }
 
@@ -249,7 +249,7 @@ class MainActivity : AppCompatActivity() {
         // records with different TXT capabilities can make iOS connect with the wrong
         // protocol path and never send the mirroring video SETUP.
 
-        // 启动自定义 Miracast 服务广播（用于自定义 Android 发送端）
+        // Advertise the custom Miracast service (for custom Android senders)
         mdnsAdvertiser.startAdvertising(
             serviceName = deviceName,
             port = 8080,

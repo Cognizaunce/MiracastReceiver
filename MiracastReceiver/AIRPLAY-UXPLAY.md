@@ -1,44 +1,46 @@
-# UxPlay 整理版与回归测试
+# UxPlay integration and regression tests
 
-整理日期：2026-11-08。基于主分支 `d35bee9` 与已在 116 验证的 v1.2.13 + UxPlay 实现。
+Upstream notes, 2026-11-08. Based on main at `d35bee9` and the v1.2.13 + UxPlay implementation verified on test TV 116.
 
-## 本次变化
+> In this fork the package name is `com.cognizaunce.miracastreceiver`, so it installs next to upstream's app instead of updating it.
 
-- 保留原生会话、字幕、镜像视口、Surface 归属与 BRAVIA_VH22 VP9 兼容修复。
-- 修复 iPhone 镜像结束后 EGL 窗口仍被占用、安卓 Miracast 无法显示的问题：按协议发布显示目标，结束时释放完整渲染管线，并过滤旧协议的停止通知。
-- 首次镜像在 Activity 窗口就绪前仍解码到内部纹理，避免丢弃只发送一次的 SPS/PPS 与首个关键帧；已交出显示目标的旧会话仍暂停解码。
-- 保留 PR #43 的旧解码器初始化回退；不引入已回退的 PR #41/#42。
-- 将 `UxPlayTestReceiver` 整理为 `UxPlayReceiver`，构建开关改为 `-PuseUxPlay`，不在广播名称中增加测试后缀。
-- 移除原生临时 playback-info 快照／响应探针与冗长的候选轨道打印。保留错误、关键生命周期和实际分辨率日志；Android 调试日志过滤为 INFO 及以上。
-- 默认设备名称使用语言资源；保留现有配对私钥，首次启动从旧的 `uxplay-test.pem` 复制为 `uxplay.pem`，无需清除应用数据。
-- 补齐全部现有语言目录缺少的服务状态、Miracast、Cast+ 文案，以及默认电视名称和发送端字幕提示。检查资源键与格式占位符的一致性。
+## Changes
 
-## 构建
+- Keeps the native session, subtitles, mirror viewport, Surface ownership and BRAVIA_VH22 VP9 fixes.
+- Fixes the EGL window staying in use after iPhone mirroring, which stopped Android Miracast from showing: display targets are published per protocol, the whole render pipeline is released at the end, and stop notices from the old protocol are filtered.
+- The first mirror decodes into an internal texture until the activity window is ready, so the SPS/PPS and first keyframe (sent only once) are not lost. Old sessions that gave up their display target still pause decoding.
+- Keeps the legacy decoder initialization fallback of PR #43; the reverted PRs #41/#42 are not included.
+- `UxPlayTestReceiver` became `UxPlayReceiver`, the build switch is `-PuseUxPlay`, and no test suffix is added to the advertised name.
+- Removes the temporary native playback-info snapshot/response probe and long candidate track logs. Errors, key lifecycle events and real resolutions are still logged; Android debug logs are filtered to INFO and above.
+- The default device name comes from language resources. Existing pairing keys are kept: on first start `uxplay-test.pem` is copied to `uxplay.pem`, so app data does not have to be cleared.
+- Completes missing service status, Miracast, default TV name and sender subtitle strings in the existing languages, and checks resource keys and format placeholders.
+
+## Build
 
 ```bat
 gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug -PbuildArm32 -PuseUxPlay --offline
 ```
 
-安装包版本为 `1.2.15`，versionCode 为 23；包名仍为 `com.cognizaunce.miracastreceiver`，可覆盖安装并保留设置。此 UxPlay 原生构建支持 ARM32、ARM64 / Android 6 以上。未传 `-PuseUxPlay` 时仍使用原 Kotlin 接收路径。
+This was version `1.2.15`, versionCode 23. The UxPlay native build supports ARM32 and ARM64 on Android 6 and above. Without `-PuseUxPlay` the original Kotlin receiver is used.
 
-## v1.2.15 设备回归
+## v1.2.15 device tests
 
-- 小米相册 DLNA：忽略 SOAPAction 请求头大小写，并为 ConnectionManager、RenderingControl 返回正确的 SOAP 命名空间。发送端相册照片已在 MIX 2S 接收端确认显示。
-- iOS 相册竖屏视频：AirPlay 复用镜像黑边检测，旋转时按有效画面缩放，避免连同编码黑边一起缩小。
-- 旋转后的清晰度：将首次及后续分辨率更新传递给 UxPlay 原生后端，取消固定的 1920×1080 声明。MIX 2S 重连后实际收到 1080×2160 H.264 码流，用户确认清晰度提升。
-- 更新声明不会实时改变当前 iPhone 码流；需停止投屏后重新连接。原生库沿用 v1.2.14 的构建。
+- Xiaomi gallery DLNA: the SOAPAction header is case-insensitive, and ConnectionManager and RenderingControl return the correct SOAP namespace. Gallery photos were confirmed on a MIX 2S receiver.
+- Portrait video from the iOS gallery: AirPlay reuses the mirror black-bar detection and scales by the visible picture when rotated, instead of shrinking it with the encoded bars.
+- Sharpness after rotation: the first and later resolution updates are passed to the UxPlay backend instead of a fixed 1920x1080. After reconnecting, the MIX 2S received 1080x2160 H.264 and the user confirmed a sharper picture.
+- An update does not change the iPhone's current stream; stop casting and reconnect. The native library is the v1.2.14 build.
 
-## 建议回归顺序
+## Suggested test order
 
-1. **发现与名称**：确认手机找到设置中的电视名称；断开、重连，修改名称后再次发现。
-2. **镜像**：竖屏、横屏、旋转，确认画面不放大裁切、声音正常；结束后再次连接。
-3. **YouTube**：直接投屏、连续换片、暂停／恢复、中段拖动，确认画面声音恢复；再测试先镜像后播放 YouTube 的顺序。
-4. **字幕与画质**：在手机切换字幕语言及关闭字幕；画质以电视视频信息／实际解码日志为准，手机指定分辨率同步仍不是已完成能力。
-5. **广告**：分别测试手动跳过、完全不操作等待广告结束；记录是否自动进入正片，不要把手动恢复当作自动衔接成功。
-6. **界面语言**：切换简体中文、繁体中文和英文，再抽查其他语言；查看首页状态、Cast+ 开关提示、播放器字幕提示，确认没有错误的英文回退或占位符。
+1. **Discovery and name:** the phone finds the configured TV name; disconnect, reconnect and check again after renaming.
+2. **Mirroring:** portrait, landscape and rotated, without cropping and with sound; connect again after ending.
+3. **YouTube:** cast directly, switch videos, pause/resume and seek in the middle; then mirror first and play YouTube.
+4. **Subtitles and quality:** switch language and turn subtitles off on the phone. Judge quality by the TV's video info or decoder log; following the phone's chosen resolution is not implemented.
+5. **Ads:** test skipping by hand and waiting without touching anything. Record whether the main video starts by itself; do not count a manual recovery.
+6. **UI language:** check several languages, including the home screen status and the player's subtitle messages, for wrong English fallbacks or placeholders.
 
-广告自然结束自动进入正片、手机手动画质同步、独立纯音频接收仍需另行验证／处理，本次整理不将其标为已修复。测试后请提供操作时间和现象，以便对照保留的状态与错误日志。
+Starting the main video after an ad, following manual quality choices and audio-only receiving still need separate work and are not marked as fixed here. Report the time and symptom of each test so they can be matched with the logs.
 
-## 来源
+## Sources
 
-原生依赖、补丁和许可证记录见 [UxPlay NOTICE](app/src/uxplay/NOTICE.md)。
+Native dependencies, patches and licenses are recorded in the [UxPlay NOTICE](app/src/uxplay/NOTICE.md).

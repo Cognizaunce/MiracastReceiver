@@ -59,7 +59,7 @@ open class RtspHandler(
     /** Album artwork (JPEG/PNG bytes) from SET_PARAMETER; empty bytes = artwork cleared. */
     private val onArtwork: (ByteArray) -> Unit = {},
     /** AirPlay video URL mode: POST /play with a media URL + start fraction (0..1). */
-    /** startSeconds 优先于 startFraction（iOS 新版只发 Start-Position-Seconds）。 */
+    /** startSeconds beats startFraction (new iOS sends only Start-Position-Seconds). */
     private val onVideoPlay: (url: String, startFraction: Double, startSeconds: Double?, youtubeMlhls: Boolean) -> Unit =
         { _, _, _, _ -> },
     /** AirPlay video transport: POST /rate (≤0 pause, >0 resume). */
@@ -70,7 +70,7 @@ open class RtspHandler(
     private val onVideoStop: () -> Unit = {},
     /** Current URL-video playback snapshot for GET /playback-info and GET /scrub. */
     private val onPlaybackInfo: () -> com.cognizaunce.miracastreceiver.airplay.PlaybackInfo? = { null },
-    /** 当前是否有 AirPlay 视频投送（URL 模式）在播放；用于 TEARDOWN 时保留镜像会话。 */
+    /** AirPlay URL video playing; keeps the mirror session on TEARDOWN. */
     private val isUrlVideoActive: () -> Boolean = { false },
     /** Sender's DACP reverse-control identity from RTSP headers (DACP-ID + Active-Remote token). */
     private val onRemoteControlInfo: (dacpId: String?, activeRemote: String?) -> Unit = { _, _ -> },
@@ -104,7 +104,7 @@ open class RtspHandler(
     @Volatile
     private var activeClient: Socket? = null
 
-    /** 主控制连接（镜像会话）是否仍然在线。 */
+    /** Main control connection (mirror session) still up. */
     val hasActiveSession: Boolean get() = activeClient != null
 
     @Volatile
@@ -391,8 +391,8 @@ open class RtspHandler(
         }
         // Playlist / property side-channel of AirPlay video — acknowledge so the sender proceeds.
         "PUT /setProperty", "POST /setProperty" -> {
-            // 与 UxPlay 一致：已知的 HLS 属性（selectedMediaArray、isInterestedInDateRange 等）
-            // 回 {errorCode: 0}，发送端据此继续。
+            // Like UxPlay: known HLS properties (selectedMediaArray, isInterestedInDateRange, ...)
+            // get {errorCode: 0} so the sender continues.
             Logger.d("PUT /setProperty?${request.uri.substringAfter('?')} body: ${describePlist(request.bodyBytes)}")
             RtspResponse(
                 200, "OK",
@@ -599,7 +599,7 @@ open class RtspHandler(
             sendVideoEvent("stopped")
             return RtspResponse(400, "Bad Request", protocol = request.responseProtocol())
         }
-        // iOS 镜像中全屏切换时只带 Start-Position-Seconds（手机当前已播到的秒数），没有比例值
+        // Full-screen switch from mirroring sends only Start-Position-Seconds, no fraction
         val playProperties = if (request.isPlistBody()) {
             runCatching { PlistCodec.decode(request.bodyBytes) }.getOrNull()
         } else null
@@ -723,10 +723,10 @@ open class RtspHandler(
         val deviceId = com.cognizaunce.miracastreceiver.util.NetworkUtils.getAirPlayDeviceId(context)
         val info = mapOf(
             "deviceid" to com.cognizaunce.miracastreceiver.util.NetworkUtils.getAirPlayDeviceId(context),
-            // 视频投送连接读这里的 features 决定是否先做 FairPlay：声明了 FairPlay 认证位时，iPhone
-            // 会走 fp-setup → fp-setup2（未实现）然后放弃投送。参照乐播只声明 AirPlay 1 的视频类能力
-            // （0x2A7F：Video/Photo/VideoFairPlay/VolumeControl/HLS/Slideshow/bit6/Audio/bit11/bit13），
-            // iPhone 就直接 /reverse + /play。镜像能力仍由 /info 与 mDNS 声明。
+            // Features here decide whether the video cast runs FairPlay first. With the auth bits set, iPhone
+            // goes fp-setup → fp-setup2 (not implemented) and gives up. Like Lebo, declare only AirPlay 1 video
+            // (0x2A7F: Video/Photo/VideoFairPlay/VolumeControl/HLS/Slideshow/bit6/Audio/bit11/bit13)
+            // and it goes straight to /reverse + /play. Mirroring is still declared by /info and mDNS.
             "features" to 0x2A7FL,
             "model" to "AppleTV5,3",
             "protovers" to "1.1",
@@ -895,8 +895,8 @@ open class RtspHandler(
     }
 
     /**
-     * POST /fp-setup2 — 发送端为视频投送请求的另一种 FairPlay 变体（受保护内容的解密）。
-     * 未实现；与 UxPlay 一样回 421 Misdirected Request，让发送端放弃这条路径。
+     * POST /fp-setup2 — FairPlay variant for video casts (protected content).
+     * Not implemented; 421 Misdirected Request like UxPlay, so the sender gives up.
      */
     private fun handleFpSetup2(request: RtspRequest): RtspResponse {
         val b = request.bodyBytes

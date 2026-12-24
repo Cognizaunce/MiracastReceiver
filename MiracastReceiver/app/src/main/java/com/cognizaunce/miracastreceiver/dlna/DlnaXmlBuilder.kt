@@ -1,7 +1,7 @@
 package com.cognizaunce.miracastreceiver.dlna
 
 /**
- * DLNA/UPnP XML 生成器
+ * DLNA/UPnP XML builder
  */
 object DlnaXmlBuilder {
 

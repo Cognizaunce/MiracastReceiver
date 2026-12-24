@@ -5,12 +5,12 @@ import org.junit.Test
 
 class P2pDeviceNameTest {
     @Test fun roomNamesAndSpacesArePreserved() {
-        assertEquals("客厅电视", P2pDeviceName.fromDisplayName(" 客厅电视 "))
+        assertEquals("거실티비", P2pDeviceName.fromDisplayName(" 거실티비 "))
         assertEquals("Living Room TV", P2pDeviceName.fromDisplayName("Living Room TV"))
     }
 
     @Test fun wpsLimitDoesNotSplitUtf8OrEmoji() {
-        assertEquals("客".repeat(10), P2pDeviceName.fromDisplayName("客".repeat(16)))
+        assertEquals("거".repeat(10), P2pDeviceName.fromDisplayName("거".repeat(16)))
         assertEquals("📺".repeat(8), P2pDeviceName.fromDisplayName("📺".repeat(12)))
         assertEquals("a".repeat(32), P2pDeviceName.fromDisplayName("a".repeat(48)))
     }

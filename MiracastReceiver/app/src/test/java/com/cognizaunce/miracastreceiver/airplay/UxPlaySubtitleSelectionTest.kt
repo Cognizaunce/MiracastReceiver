@@ -8,7 +8,7 @@ class UxPlaySubtitleSelectionTest {
     private val tracks = listOf(
         UxPlaySubtitleTrack("en", "English"),
         UxPlaySubtitleTrack("zh-TW", "Traditional Chinese"),
-        UxPlaySubtitleTrack("zh-CN", "中文（简体）"),
+        UxPlaySubtitleTrack("zh-CN", "Simplified Chinese"),
     )
 
     @Test fun startsDisabledWithoutSenderChoice() {

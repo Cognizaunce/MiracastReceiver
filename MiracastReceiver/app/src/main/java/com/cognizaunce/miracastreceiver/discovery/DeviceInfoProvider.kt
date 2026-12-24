@@ -8,16 +8,16 @@ import com.cognizaunce.miracastreceiver.utils.CodecUtils
 import com.cognizaunce.miracastreceiver.utils.NetworkUtils
 
 /**
- * 设备信息提供器
+ * Provides device information
  */
 class DeviceInfoProvider(private val context: Context) {
 
     /**
-     * 对外显示的设备名，AirPlay / DLNA / Google Cast / 自定义发现共用。
+     * Public device name for AirPlay / DLNA / Google Cast / custom discovery.
      *
-     * 优先取应用内保存的名称；未设置时取系统设备名称（Settings.Global `device_name`），
-     * 用户在电视上改名后各种投屏方式都跟着变；取不到时退回「厂商 型号」。
-     * 常量 Settings.Global.DEVICE_NAME 是 API 25 才加的，minSdk 21 所以直接用键名。
+     * In-app name first, then the system name (Settings.Global `device_name`),
+     * so renaming the TV applies everywhere; else "manufacturer model".
+     * Settings.Global.DEVICE_NAME is API 25+, so use the key string.
      */
     fun getDeviceName(): String {
         AppSettings.getReceiverName(context).takeIf { it.isNotBlank() }?.let { return it }

@@ -2,7 +2,7 @@
 <resources>
     <string name="auto_rotate_to_fit">画面に合わせて自動回転</string>
     <string name="notification_stop_cast">キャストを停止</string>
-    <!-- 首页 -->
+    <!-- Home screen -->
     <string name="waiting_connection">キャスト接続を待機中…</string>
     <string name="device_ip">デバイス IP: %s</string>
     <string name="device_ip_fetching">取得中…</string>
@@ -19,20 +19,20 @@
     <string name="status_service_starting">サービスを起動中…</string>
     <string name="status_permission_denied">位置情報の権限が許可されていないため、Windows ワイヤレスディスプレイは使用できません</string>
 
-    <!-- 悬浮窗权限 -->
+    <!-- Overlay permission -->
     <string name="overlay_permission_title">「他のアプリの上に重ねて表示」の権限が必要です</string>
     <string name="overlay_permission_message">このアプリを開いていないとき（起動時の自動開始後やホーム画面に戻った後など）、システムがキャスト画面の表示をブロックするため、キャストしても反応がないように見えます。\n\n次の設定画面でこのアプリの権限をオンにしてください。</string>
     <string name="overlay_permission_open">設定を開く</string>
     <string name="overlay_permission_later">後で</string>
     <string name="overlay_settings_missing">このデバイスには該当する設定画面がありません。adb で次を実行してください：appops set %s SYSTEM_ALERT_WINDOW allow</string>
 
-    <!-- 连接确认 -->
+    <!-- Connection confirmation -->
     <string name="connect_request">キャスト接続リクエスト</string>
     <string name="allow">許可</string>
     <string name="deny">拒否</string>
     <string name="remember_device">このデバイスを記憶する</string>
 
-    <!-- 播放页面 -->
+    <!-- Player screen -->
     <string name="connected">接続済み</string>
     <string name="playing">再生中</string>
     <string name="status_paused">一時停止中</string>
@@ -57,7 +57,7 @@
     <string name="error_image_decode">画像を読み込めません</string>
     <string name="status_slideshow_paused">スライドショーを一時停止しました</string>
 
-    <!-- 「更多」菜单 -->
+    <!-- "More" menu -->
     <string name="more">その他</string>
     <string name="menu_stream_info">動画情報</string>
     <string name="menu_stream_info_hide">動画情報を閉じる</string>
@@ -73,7 +73,7 @@
     <string name="quality_original">オリジナル</string>
     <string name="speed_title">再生速度</string>
 
-    <!-- 视频信息面板 -->
+    <!-- Stream info panel -->
     <string name="info_title">動画情報</string>
     <string name="info_source_resolution">元の解像度</string>
     <string name="info_display_resolution">表示解像度</string>
@@ -82,7 +82,7 @@
     <string name="info_bitrate">ビットレート</string>
     <string name="info_network_speed">通信速度</string>
 
-    <!-- 控制条无障碍描述 -->
+    <!-- Accessibility labels for the control bar -->
     <string name="cd_cast_image">キャスト画像</string>
     <string name="cd_rotate_screen">画面を回転</string>
     <string name="cd_previous">前へ</string>
@@ -91,7 +91,7 @@
     <string name="cd_fast_forward">早送り</string>
     <string name="cd_next">次へ</string>
 
-    <!-- 前台服务通知 -->
+    <!-- Foreground service notification -->
     <string name="notification_channel_name">キャスト受信サービス</string>
     <string name="notification_channel_description">キャスト受信サービスを実行し続けます</string>
     <string name="notification_waiting">AirPlay / DLNA / Miracast の接続を待機中</string>

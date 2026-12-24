@@ -1,6 +1,6 @@
 package com.cognizaunce.miracastreceiver.miracast
 
-/** 当前 WFD 会话的 UIBC 发送端；由 WfdSessionHandler 设置，播放页读取。 */
+/** Current WFD session's UIBC sender; set by WfdSessionHandler, read by the player. */
 object UibcBridge {
     /** Notified whenever the active sender changes (connect, disable, disconnect). */
     @Volatile
