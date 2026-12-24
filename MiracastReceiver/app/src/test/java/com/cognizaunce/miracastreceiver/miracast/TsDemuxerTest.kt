@@ -90,6 +90,29 @@ class TsDemuxerTest {
     }
 
     @Test
+    fun aFrameThatNeverEndsIsDroppedAndTheNextOnePlays() {
+        val frame = byteArrayOf(0, 0, 0, 1, 0x65, 1, 2, 3)
+        feed(pat(), pmt(0x0F), tsPacket(0x1011, true, pes(0xE0, frame, withLength = false)))
+        val filler = ByteArray(184)
+        repeat(50_000) { feed(tsPacket(0x1011, false, filler)) }                    // 9 MB
+        feed(tsPacket(0x1011, true, pes(0xE0, frame, withLength = false)),
+            tsPacket(0x1011, true, pes(0xE0, frame, withLength = false)))
+        assertArrayEquals(frame, videoUnits.single())
+    }
+
+    @Test
+    fun randomPacketsNeverCauseMoreThanAnException() {
+        val random = java.util.Random(1)
+        feed(pat(), pmt(0x0F))
+        repeat(200_000) {
+            val packet = ByteArray(188).also(random::nextBytes)
+            packet[0] = 0x47
+            if (it % 2 == 0) { packet[1] = (packet[1].toInt() and 0x40 or 0x10).toByte(); packet[2] = 0x11 }
+            try { demuxer.feed(packet, 0, packet.size) } catch (_: Exception) { /* the receiver resets and goes on */ }
+        }
+    }
+
+    @Test
     fun recognisesLpcmStream() {
         val pcm = ByteArray(40) { it.toByte() }
         feed(pat(), pmt(0x83), tsPacket(0x1100, true, pes(0xBD, pcm, withLength = true)))

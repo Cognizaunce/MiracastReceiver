@@ -55,6 +55,7 @@ class WfdSessionHandler(
 
     companion object {
         private const val AUDIO_CODECS = "AAC 00000001 00"
+        private const val MAX_BODY_BYTES = 64 * 1024
     }
 
     fun handleSession() {
@@ -95,6 +96,10 @@ class WfdSessionHandler(
         // Read by Content-Length (readLine may truncate silently)
         val contentLength = Regex("(?i)Content-Length:\\s*(\\d+)")
             .find(buf)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (contentLength > MAX_BODY_BYTES) {
+            Timber.w("WFD: body too large ($contentLength bytes), dropping session")
+            return null
+        }
         if (contentLength > 0) {
             val body = ByteArray(contentLength)
             var read = 0

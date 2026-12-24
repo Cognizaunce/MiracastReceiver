@@ -43,6 +43,7 @@ class TsDemuxer(
 
     companion object {
         private const val TS_PACKET_SIZE = 188
+        private const val MAX_PES_BYTES = 8 * 1024 * 1024   // far above any real frame
         private const val SYNC_BYTE = 0x47.toByte()
         private const val STREAM_TYPE_H264 = 0x1B
         private const val STREAM_TYPE_HEVC = 0x24
@@ -248,6 +249,11 @@ class TsDemuxer(
             }
 
             if (!hasPending) return
+            if (buffer.size() + end - pos > MAX_PES_BYTES) {
+                Timber.w("TS: $name PES exceeds $MAX_PES_BYTES bytes, dropping it")
+                discardPending()
+                return
+            }
             buffer.write(data, pos, end - pos)
             if (expectedLength > 0 && buffer.size() >= expectedLength) flush()
         }

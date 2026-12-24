@@ -19,8 +19,9 @@ internal class RtspRequestReader(
      * Returns null on clean EOF, malformed input, or payloads over the configured limits.
      */
     fun read(inputStream: InputStream): RtspRequest? {
-        val requestLine = readLine(inputStream) ?: return null
-        if (requestLine.isBlank()) return read(inputStream)
+        // A loop, not recursion: a flood of blank lines would overflow the stack.
+        var requestLine: String
+        do { requestLine = readLine(inputStream) ?: return null } while (requestLine.isBlank())
 
         val parts = requestLine.split(" ")
         if (parts.size < 3) {

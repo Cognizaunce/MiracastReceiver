@@ -106,6 +106,13 @@ class WfdVideoCapabilitiesTest {
         assertTrue(socket.replies.toString("UTF-8").contains("wfd_uibc_capability: none\r\n"))
     }
 
+    @Test fun oversizedMessageEndsTheSession() {
+        val socket = WireSocket("SET_PARAMETER rtsp://localhost/wfd1.0 RTSP/1.0\r\nCSeq: 4\r\nContent-Length: 2000000000\r\n\r\n")
+        WfdSessionHandler(ContextWrapper(null), socket, 19000).handleSession()
+        assertEquals(0, socket.replies.size())
+        assertTrue(socket.isClosed())
+    }
+
     @Test fun legacyM3DoesNotEvenQueryCustomHardwareCapabilities() {
         val socket = WireSocket(getParameters("wfd_video_formats\r\nwfd_client_rtp_ports\r\n"))
         WfdSessionHandler(ContextWrapper(null), socket, 19000) { error("Unexpected extension query") }.handleSession()

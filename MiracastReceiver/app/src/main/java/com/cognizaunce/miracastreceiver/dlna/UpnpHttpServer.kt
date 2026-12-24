@@ -9,14 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.BufferedInputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
-import java.util.TreeMap
 import java.util.UUID
 
 /**
@@ -80,42 +78,15 @@ class UpnpHttpServer(
     private fun handleClient(socket: Socket) {
         socket.use { client ->
             try {
-                val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+                // An idle connection must not hold a thread forever.
+                client.soTimeout = 10_000
+                val request = readUpnpRequest(BufferedInputStream(client.getInputStream()))
                 val output = client.getOutputStream()
-
-                val requestLine = reader.readLine() ?: return
-                val headers = TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER)
-                var contentLength = 0
-
-                var line: String?
-                while (true) {
-                    line = reader.readLine()
-                    if (line.isNullOrEmpty()) break
-                    val index = line.indexOf(':')
-                    if (index > 0) {
-                        val key = line.substring(0, index).trim()
-                        val value = line.substring(index + 1).trim()
-                        headers[key] = value
-
-                        if (key.equals("Content-Length", ignoreCase = true)) {
-                            contentLength = value.toIntOrNull() ?: 0
-                        }
-                    }
-                }
-
-                // Read the body
-                val body = if (contentLength > 0) {
-                    val buffer = CharArray(contentLength)
-                    reader.read(buffer, 0, contentLength)
-                    String(buffer)
-                } else {
-                    ""
-                }
-
-                val parts = requestLine.split(" ")
-                if (parts.size >= 2) {
-                    val method = parts[0]
-                    val path = parts[1]
+                if (request != null) {
+                    val method = request.method
+                    val path = request.path
+                    val headers = request.headers
+                    val body = request.body
 
                     Timber.d("UPnP $method $path from ${socket.inetAddress.hostAddress}")
 
@@ -135,6 +106,9 @@ class UpnpHttpServer(
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Error handling UPnP client")
+            } catch (e: StackOverflowError) {
+                // The SOAP patterns can recurse deeply on malformed XML.
+                Timber.e(e, "Malformed UPnP request")
             }
         }
     }

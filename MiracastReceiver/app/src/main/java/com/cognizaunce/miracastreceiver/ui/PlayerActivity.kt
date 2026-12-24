@@ -1112,9 +1112,9 @@ class PlayerActivity : AppCompatActivity() {
                             URL(uri).openConnection().apply {
                                 connectTimeout = 5_000
                                 readTimeout = 10_000
-                            }.getInputStream().use { BitmapFactory.decodeStream(it) }
+                            }.getInputStream().use(::decodeImage)
                         } else {
-                            contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) }
+                            contentResolver.openInputStream(Uri.parse(uri))?.use(::decodeImage)
                         }
                     }
                 }
@@ -1139,6 +1139,13 @@ class PlayerActivity : AppCompatActivity() {
                 tvError.visibility = View.VISIBLE
             }
         }
+    }
+
+    /** Reports an oversized image as an error instead of crashing. */
+    private fun decodeImage(input: java.io.InputStream) = try {
+        BitmapFactory.decodeStream(input)
+    } catch (e: OutOfMemoryError) {
+        throw java.io.IOException("Image too large for this device", e)
     }
 
     private fun startImageSlideShow() {

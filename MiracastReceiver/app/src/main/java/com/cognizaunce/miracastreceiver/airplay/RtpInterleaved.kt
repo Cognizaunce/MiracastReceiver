@@ -68,6 +68,9 @@ object RtpInterleaved {
      */
     private const val MAX_RTP_FRAME_BYTES = 2 * 1024 * 1024  // 2 MB
 
+    // Limit for one reassembled FU-A unit (a sender may never send the end bit)
+    private const val MAX_NAL_BYTES = 8 * 1024 * 1024
+
     /**
      * Reads RTP interleaved frames from [inputStream] until the connection ends.
      *
@@ -257,6 +260,10 @@ object RtpInterleaved {
         // Append the fragment data (skip FU indicator byte + FU header byte)
         val fragmentStart = payloadOffset + 2
         if (fragmentStart < rtpFrame.size) {
+            if (accumulator.size() + rtpFrame.size - fragmentStart > MAX_NAL_BYTES) {
+                Logger.w("RtpInterleaved: FU-A unit exceeds $MAX_NAL_BYTES bytes — discarding")
+                return null
+            }
             accumulator.write(rtpFrame, fragmentStart, rtpFrame.size - fragmentStart)
         }
 
