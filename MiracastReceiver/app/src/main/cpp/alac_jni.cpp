@@ -10,6 +10,7 @@
 #include <jni.h>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 #include <android/log.h>
 
 #include "alac/ALACDecoder.h"
@@ -80,8 +81,13 @@ Java_com_cognizaunce_miracastreceiver_airplay_handshake_AlacDecoder_nativeDecode
         return -1;
     }
 
+    // Truncated frames make the decoder read past the input before it notices. Decode a
+    // zero-padded copy that covers its furthest read (skipped shift bits + one more pass).
+    std::vector<uint8_t> padded(static_cast<size_t>(inputLen) * 2 + frameLength * 4 + 1024, 0);
+    memcpy(padded.data(), inBytes, static_cast<size_t>(inputLen));
+
     BitBuffer bits;
-    BitBufferInit(&bits, reinterpret_cast<uint8_t *>(inBytes), static_cast<uint32_t>(inputLen));
+    BitBufferInit(&bits, padded.data(), static_cast<uint32_t>(inputLen));
 
     uint32_t outNumSamples = 0;
     const int32_t status = decoder->Decode(

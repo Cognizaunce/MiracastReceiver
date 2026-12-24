@@ -35,6 +35,7 @@
 #include "EndianPortable.h"
 
 // constants/data
+const uint32_t kMaxFrameLength = 16384;		// MiracastReceiver: AirPlay uses 352, ALAC defaults to 4096
 const uint32_t kMaxBitDepth = 32;			// max allowed bit depth is 32
 
 
@@ -131,12 +132,19 @@ int32_t ALACDecoder::Init( void * inMagicCookie, uint32_t inMagicCookieSize )
         
         RequireAction( mConfig.compatibleVersion <= kALACVersion, return kALAC_ParamError; );
 
+        // MiracastReceiver: the sender chooses these; a huge frameLength would wrap the sizes below.
+        RequireAction( (mConfig.frameLength > 0) && (mConfig.frameLength <= kMaxFrameLength), return kALAC_ParamError; );
+        RequireAction( (mConfig.numChannels > 0) && (mConfig.numChannels <= kALACMaxChannels), return kALAC_ParamError; );
+
+        // MiracastReceiver: unpc_block() writes up to 31 warm-up samples even for shorter frames.
+        const uint32_t bufferSamples = (mConfig.frameLength < 32) ? 32 : mConfig.frameLength;
+
         // allocate mix buffers
-        mMixBufferU = (int32_t *) calloc( mConfig.frameLength * sizeof(int32_t), 1 );
-        mMixBufferV = (int32_t *) calloc( mConfig.frameLength * sizeof(int32_t), 1 );
+        mMixBufferU = (int32_t *) calloc( bufferSamples * sizeof(int32_t), 1 );
+        mMixBufferV = (int32_t *) calloc( bufferSamples * sizeof(int32_t), 1 );
 
         // allocate dynamic predictor buffer
-        mPredictor = (int32_t *) calloc( mConfig.frameLength * sizeof(int32_t), 1 );
+        mPredictor = (int32_t *) calloc( bufferSamples * sizeof(int32_t), 1 );
 
         // "shift off" buffer shares memory with predictor buffer
         mShiftBuffer = (uint16_t *) mPredictor;
@@ -251,6 +259,9 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 				{
 					numSamples  = BitBufferRead( bits, 16 ) << 16;
 					numSamples |= BitBufferRead( bits, 16 );
+
+					// MiracastReceiver: all buffers hold frameLength samples; more would overflow them.
+					RequireAction( numSamples <= mConfig.frameLength, status = kALAC_ParamError; goto Exit; );
 				}
 
 				if ( escapeFlag == 0 )
@@ -402,6 +413,9 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 				{
 					numSamples  = BitBufferRead( bits, 16 ) << 16;
 					numSamples |= BitBufferRead( bits, 16 );
+
+					// MiracastReceiver: all buffers hold frameLength samples; more would overflow them.
+					RequireAction( numSamples <= mConfig.frameLength, status = kALAC_ParamError; goto Exit; );
 				}
 
 				if ( escapeFlag == 0 )

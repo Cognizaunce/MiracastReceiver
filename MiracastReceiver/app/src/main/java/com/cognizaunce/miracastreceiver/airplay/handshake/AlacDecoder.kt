@@ -23,6 +23,13 @@ class AlacDecoder(
     /** Native ALACDecoder pointer; 0 until [init] succeeds, back to 0 after [close]. */
     private var handle: Long = 0
 
+    init {
+        // Sender-supplied; checked before they size any buffer.
+        require(frameLength in 1..MAX_FRAME_LENGTH && channels in 1..MAX_CHANNELS) {
+            "Unsupported ALAC format: ${channels}ch/spf=$frameLength"
+        }
+    }
+
     /** Reused PCM output buffer sized for a full frame (frameLength * channels * 2 bytes). */
     private val pcmOut = ByteArray(frameLength * channels * 2)
 
@@ -73,6 +80,8 @@ class AlacDecoder(
         // "<spf> 0 16 40 10 14 2 255 0 0 44100"). They must match the encoder, and AirPlay fixes
         // them — only spf/bitDepth/channels/sampleRate vary, and only spf in practice.
         private const val COMPATIBLE_VERSION = 0
+        private const val MAX_FRAME_LENGTH = 16384   // same limits as ALACDecoder::Init
+        private const val MAX_CHANNELS = 8
         private const val BIT_DEPTH = 16
         private const val PB = 40
         private const val MB = 10
