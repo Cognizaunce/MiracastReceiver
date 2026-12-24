@@ -14,9 +14,4 @@
         <item name="android:windowBackground">#000000</item>
     </style>
 
-    <style name="Theme.Leanback.Dialog" parent="Theme.AppCompat.Dialog">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">true</item>
-    </style>
 </resources>

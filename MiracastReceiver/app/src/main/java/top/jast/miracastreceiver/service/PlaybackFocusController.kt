@@ -1,8 +1,6 @@
 package top.jast.miracastreceiver.service
 
-import top.jast.miracastreceiver.service.PlaybackSessionManager.Source
-
-/** Main-thread audio focus policy. Cast+ manages focus inside Huawei's SDK. */
+/** Main-thread audio focus policy. */
 internal class PlaybackFocusController(
     private val request: (() -> Unit) -> Boolean,
     private val abandon: () -> Unit,
@@ -12,13 +10,7 @@ internal class PlaybackFocusController(
     private var requested = false
     private var held = false
 
-    fun acquire(source: Source): Boolean {
-        if (source == Source.CAST_PLUS) {
-            // The SDK requests AUDIOFOCUS_GAIN_TRANSIENT when its audio decoder starts.
-            // A second app-owned request would treat that handoff as session loss.
-            release()
-            return true
-        }
+    fun acquire(): Boolean {
         if (held) return true
         val current = ++generation
         requested = true

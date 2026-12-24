@@ -108,21 +108,6 @@
     <string name="status_miracast_unsupported">Cet appareil ne propose pas Wi-Fi Direct, nécessaire à la recopie Windows / Android. Utilisez AirPlay, DLNA ou VLC Cast.</string>
     <string name="status_miracast_permission">La recopie Windows / Android nécessite l’autorisation Appareils à proximité ou Position. Accordez-la dans les paramètres et rouvrez l’application.</string>
     <string name="status_miracast_wifi_disabled">La recopie Windows / Android nécessite Wi-Fi Direct. Activez le Wi-Fi et rouvrez l’application ; Ethernet seul ne suffit pas.</string>
-    <string name="castplus_enable">Récepteur Huawei Cast+ (expérimental)</string>
-    <string name="castplus_off">Cast+ est désactivé. Activez-le pour tester la projection sans fil depuis un téléphone Huawei.</string>
-    <string name="castplus_unsupported">Cast+ nécessite Android 6 ou version ultérieure et un appareil ARM.</string>
-    <string name="castplus_permission">Cast+ nécessite la position et, à partir d’Android 13, l’autorisation Appareils à proximité. Accordez-les et rouvrez l’application.</string>
-    <string name="castplus_starting">Démarrage du récepteur Cast+…</string>
-    <string name="castplus_ready">Récepteur Cast+ prêt. Ouvrez la projection sans fil sur le téléphone Huawei.</string>
-    <string name="castplus_pairing">Cast+ attend une confirmation de connexion ou un code PIN.</string>
-    <string name="castplus_connecting">Connexion au téléphone Huawei…</string>
-    <string name="castplus_playing">Huawei Cast+ affiche l’écran du téléphone.</string>
-    <string name="castplus_paused">Huawei Cast+ est en pause.</string>
-    <string name="castplus_disconnecting">Déconnexion de Huawei Cast+…</string>
-    <string name="castplus_error">Échec du démarrage ou de la connexion Cast+. Désactivez puis réactivez Cast+ ; si le problème persiste, joignez les journaux ADB du récepteur.</string>
-    <string name="castplus_request">%1$s souhaite se connecter avec Huawei Cast+.</string>
-    <string name="castplus_pin">Saisissez ce code PIN sur le téléphone : %1$s</string>
-    <string name="castplus_exit">Arrêter la diffusion</string>
     <string name="receiver_default_name">Téléviseur du salon</string>
     <string name="subtitles_follow_sender">Sélectionnez les sous-titres sur l’appareil émetteur.</string>
 </resources>

@@ -34,7 +34,7 @@ object PlaybackSessions {
             focus.release()
             throw error
         }
-        if (focus.acquire(source)) session else {
+        if (focus.acquire()) session else {
             manager.end(session)
             focus.release()
             null

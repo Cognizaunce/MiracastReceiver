@@ -25,13 +25,6 @@ object AppSettings {
         return changed
     }
 
-    fun getCastPlusRotation(context: Context): Int = prefs(context).getInt("castplus_rotation", 0)
-
-    fun setCastPlusRotation(context: Context, rotation: Int) {
-        require(rotation in listOf(0, 90, 180, 270))
-        prefs(context).edit().putInt("castplus_rotation", rotation).apply()
-    }
-
     fun isAirPlayPortraitDisplay(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AIRPLAY_PORTRAIT_DISPLAY, false)
 
@@ -63,11 +56,6 @@ object AppSettings {
 
     fun unobserve(context: Context, listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
         prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
-
-    fun isCastPlusEnabled(context: Context): Boolean = prefs(context).getBoolean("castplus_enabled", false)
-    fun setCastPlusEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean("castplus_enabled", enabled).apply()
-    }
 
     fun isAutoRotateToFit(context: Context): Boolean = prefs(context).getBoolean("auto_rotate_to_fit", false)
 

@@ -6,7 +6,7 @@ class PlaybackSessionManager {
         const val DLNA_PHOTOS = "dlna-photos"
     }
 
-    enum class Source { AIRPLAY, DLNA, MIRACAST, CAST_PLUS, CAST }
+    enum class Source { AIRPLAY, DLNA, MIRACAST, CAST }
     data class Session(val id: Long, val source: Source)
     private var sequence = 0L
     var active: Session? = null

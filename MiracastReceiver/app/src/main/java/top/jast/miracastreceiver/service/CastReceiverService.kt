@@ -69,7 +69,6 @@ class CastReceiverService : Service() {
     private lateinit var dlnaRenderer: DlnaMediaRenderer
     private lateinit var castPlayerBridge: CastPlayerBridge
     private lateinit var googleCastReceiver: GoogleCastReceiver
-    private lateinit var castPlusReceiver: top.jast.miracastreceiver.castplus.CastPlusReceiver
     private lateinit var ssdpServer: SsdpServer
     private lateinit var upnpHttpServer: UpnpHttpServer
     private lateinit var wfdServer: WfdServer
@@ -103,7 +102,6 @@ class CastReceiverService : Service() {
             upnpHttpServer.updateDisplayName(name)
             ssdpServer.refreshAdvertisement()
             googleCastReceiver.updateDisplayName(name)
-            castPlusReceiver.updateDisplayName(name)
         }
         if (key == AppSettings.KEY_AIRPLAY_PORTRAIT_DISPLAY && initialized && !stopping) {
             val (width, height) = orientMirrorResolution(airPlayLandscapeResolution.first,
@@ -231,7 +229,6 @@ class CastReceiverService : Service() {
         initDlnaServices()
         castPlayerBridge = CastPlayerBridge(this)
         googleCastReceiver = GoogleCastReceiver(this, deviceName, deviceUuid, castPlayerBridge.session)
-        castPlusReceiver = top.jast.miracastreceiver.castplus.CastPlusReceiver(this)
     }
 
     private fun registerPlayerStateReceiver() {
@@ -531,7 +528,6 @@ class CastReceiverService : Service() {
         // 接收器，新的绑不上 7000 端口，旧的却还在接连接 —— 视频投送的事件通道就落到了
         // 失效的那一套上，iPhone 收不到播放状态。
         if (servicesStarted) {
-            updateCastPlus()
             return
         }
 
@@ -562,7 +558,6 @@ class CastReceiverService : Service() {
         ssdpServer.start()
         googleCastReceiver.start()
         ReceiverStatus.service = ReceiverStatus.Service.RUNNING
-        updateCastPlus()
 
         Timber.i("LAN cast services started (AirPlay + DLNA + experimental Google Cast)")
     }
@@ -603,11 +598,6 @@ class CastReceiverService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private fun updateCastPlus() {
-        if (top.jast.miracastreceiver.util.AppSettings.isCastPlusEnabled(this)) castPlusReceiver.start()
-        else castPlusReceiver.stop()
-    }
 
     private fun advertiseMiracast() {
         if (stopping) return
@@ -716,7 +706,6 @@ class CastReceiverService : Service() {
         ssdpServer.stop()
         upnpHttpServer.stop()
         googleCastReceiver.stop()
-        castPlusReceiver.stop()
         castPlayerBridge.stop()
     }
 

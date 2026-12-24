@@ -22,7 +22,6 @@ import top.jast.miracastreceiver.discovery.DeviceInfoProvider
 import top.jast.miracastreceiver.discovery.MdnsAdvertiser
 import top.jast.miracastreceiver.service.CastReceiverService
 import top.jast.miracastreceiver.service.ReceiverStatus
-import top.jast.miracastreceiver.castplus.CastPlusReceiver
 import top.jast.miracastreceiver.util.AppSettings
 import top.jast.miracastreceiver.utils.NetworkUtils
 import kotlinx.coroutines.delay
@@ -96,9 +95,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestWifiDirectPermissions() {
-        val permissions = WIFI_DIRECT_PERMISSIONS.toMutableSet()
-        if (AppSettings.isCastPlusEnabled(this)) permissions += setOf(
-            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val permissions = WIFI_DIRECT_PERMISSIONS
         val missing = permissions.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
@@ -190,10 +187,7 @@ class MainActivity : AppCompatActivity() {
         tvMiracastStatus = findViewById(R.id.tv_miracast_status)
         startupProgress = findViewById(R.id.startup_progress)
         val gear = findViewById<View>(R.id.button_settings)
-        settingsMenu = ReceiverSettingsMenu(this, gear) { enabled ->
-            if (enabled) requestWifiDirectPermissions()
-            startCastService()
-        }
+        settingsMenu = ReceiverSettingsMenu(this, gear)
         gear.setOnClickListener { settingsMenu.toggle() }
 
         // 设置设备名称
@@ -269,20 +263,6 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             while (true) {
                 val service = ReceiverStatus.service
-                val castPlus = CastPlusReceiver.current?.state?.value?.status ?: CastPlusReceiver.Status.OFF
-                findViewById<TextView>(R.id.tv_castplus_status).setText(when (castPlus) {
-                    CastPlusReceiver.Status.OFF -> R.string.castplus_off
-                    CastPlusReceiver.Status.UNSUPPORTED -> R.string.castplus_unsupported
-                    CastPlusReceiver.Status.PERMISSION_REQUIRED -> R.string.castplus_permission
-                    CastPlusReceiver.Status.STARTING -> R.string.castplus_starting
-                    CastPlusReceiver.Status.READY -> R.string.castplus_ready
-                    CastPlusReceiver.Status.PAIRING -> R.string.castplus_pairing
-                    CastPlusReceiver.Status.CONNECTING -> R.string.castplus_connecting
-                    CastPlusReceiver.Status.PLAYING -> R.string.castplus_playing
-                    CastPlusReceiver.Status.PAUSED -> R.string.castplus_paused
-                    CastPlusReceiver.Status.DISCONNECTING -> R.string.castplus_disconnecting
-                    CastPlusReceiver.Status.ERROR -> R.string.castplus_error
-                })
                 val miracast = ReceiverStatus.miracast
                 tvStatus.setText(when (service) {
                     ReceiverStatus.Service.STARTING -> R.string.status_service_starting

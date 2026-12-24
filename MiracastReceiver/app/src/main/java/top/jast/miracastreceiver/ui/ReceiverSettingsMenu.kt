@@ -1,6 +1,5 @@
 package top.jast.miracastreceiver.ui
 
-import android.os.Build
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -19,8 +18,7 @@ import top.jast.miracastreceiver.util.AppSettings
 /** Focusable, anchored settings. D-pad OK toggles without dismissing the menu. */
 class ReceiverSettingsMenu(
     private val activity: AppCompatActivity,
-    private val anchor: View,
-    private val castPlusChanged: (Boolean) -> Unit
+    private val anchor: View
 ) {
     private var popup: PopupWindow? = null
     private fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
@@ -107,10 +105,6 @@ class ReceiverSettingsMenu(
         }
         switch(R.string.auto_rotate_to_fit, AppSettings.isAutoRotateToFit(activity)) {
             AppSettings.setAutoRotateToFit(activity, it)
-        }
-        switch(R.string.castplus_enable, AppSettings.isCastPlusEnabled(activity), Build.VERSION.SDK_INT >= 23) {
-            AppSettings.setCastPlusEnabled(activity, it)
-            castPlusChanged(it)
         }
         divider()
 
